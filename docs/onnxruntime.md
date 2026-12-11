@@ -21,7 +21,7 @@ extension alone does not establish compatibility.
 | LOOMcam | Provide features or an explicitly declared return vector; a trained homing model is not included |
 | EARcam | Classify the declared microphone sample window |
 | LWIRcam | Classify declared display pixels or supported temperature samples |
-| Diplacam | Predict one denoising step used by the native measurement planner |
+| Diplacam | Sample eight next-measurement waypoints via single-pass MDN/imitation or 20-step DDIM diffusion |
 
 Each application reads its own settings file, such as
 `modules/spotter_cam/spottercam_settings.ini`. A typical ONNX assignment is:

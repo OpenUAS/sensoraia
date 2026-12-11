@@ -341,7 +341,8 @@ void plan(int descriptor, Shared& shared, const Configuration& config, bool cmae
         // remain usable without opening the diffusion graph or ONNX session.
         std::unique_ptr<Network> network;
         if (!cmaes) network = std::make_unique<Network>(config.model, config.metadata, network_options);
-        std::cerr << "diplacam planner=" << (cmaes ? "cmaes comparison_only=true onnx=false" : "diffusion onnx=true") << '\n';
+        if (cmaes) std::cerr << "diplacam planner=cmaes comparison_only=true onnx=false\n";
+        else std::cerr << "diplacam planner=" << model_kind_name(network->kind()) << " onnx=true\n";
         std::unique_ptr<Survey> survey;
         // This stream belongs to diffusion only; Survey owns a separate sensor
         // noise stream. Changing inference cadence must not change sensor noise.

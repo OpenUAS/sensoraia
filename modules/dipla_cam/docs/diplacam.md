@@ -90,12 +90,21 @@ bin/diplacam --field modules/dipla_cam/data/map_26_NAIP_grid_counts.csv --east 5
 ## How The Method Works
 
 A Gaussian Process updates the estimated field and uncertainty from the
-observed footprint. A learned diffusion model, trained to imitate informative
-plans, then supports twenty denoising steps that produce eight locations.
+observed footprint. A learned neural planner, trained to imitate informative
+plans, then proposes eight locations from that belief:
+
+- **MDN (`dipla_mdn_v1`, default):** `models/new_MDN_1200_fp32.onnx` predicts
+  four candidate eight-waypoint trajectories and mixture logits in one forward
+  pass, then draws one component with probability `pi = softmax(mixture_logits)`.
+- **Diffusion (`dipla_ddim_v1`):** `models/new_1200_fp32.onnx` runs twenty
+  deterministic DDIM denoising passes from seeded Gaussian noise.
+- **Imitation (`dipla_imitate_v1`):** `models/new_imitate_1200_fp32.onnx`
+  predicts one eight-waypoint trajectory directly in a single forward pass.
+
 This is a measurement planner, not an object detector or a motor controller.
 
 Each accepted shot supplies one measurement footprint. Measurements include
-reproducible Gaussian sensor noise, separate from the diffusion sampler's
+reproducible Gaussian sensor noise, separate from the neural planner's
 random stream. They update the GP in order while the aircraft follows its
 retained route, rather than being replaced by whichever pose arrives last.
 

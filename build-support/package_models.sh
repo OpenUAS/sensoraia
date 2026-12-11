@@ -101,7 +101,7 @@ while [[ "$#" -gt 0 ]]; do
 done
 [[ -n "$package" && -n "$application" && -n "$settings" ]] || { usage >&2; exit 2; }
 case "$application" in
-  diplacam) adapter=dipla_ddim_v1 ;;
+  diplacam) adapter='dipla_(ddim|mdn|imitate)_v1' ;;
   spottercam) adapter=spotter_boxes_xyxy_v1 ;;
   loomcam) adapter=loom_features_v1 ;;
   earcam) adapter=ear_pcm_classifier_v1 ;;
@@ -154,10 +154,11 @@ if [[ "$backend" == onnx && !( "$application" == diplacam && "${fields[cmaes]:-}
   [[ -n ${fields[model]:-} && -n ${fields[model_descriptor]:-} ]] || fail "Missing model or model_descriptor: $settings"
   graph=$(resolve_input "${fields[model]}")
   descriptor=$(resolve_input "${fields[model_descriptor]}")
-  (
+  selected_adapter=$(
     read_fields "$descriptor" 16384
-    [[ "${fields[schema]:-}" == SENSORAIA_MODEL_V1 && "${fields[adapter]:-}" == "$adapter" ]] || fail "Unsupported $application model descriptor: $descriptor"
+    [[ "${fields[schema]:-}" == SENSORAIA_MODEL_V1 && "${fields[adapter]:-}" =~ ^($adapter)$ ]] || fail "Unsupported $application model descriptor: $descriptor"
     [[ "${fields[model_sha256]:-}" == "$(digest "$graph")" ]] || fail "Model checksum mismatch: $graph"
+    printf '%s\n' "${fields[adapter]}"
   )
   copy_file "$graph" "$destination/models/${graph##*/}"
   set_field model "models/${graph##*/}"
@@ -190,7 +191,7 @@ if [[ -n ${fields[input]:-} ]]; then
   set_field input "inputs/${source##*/}"
 fi
 if [[ "$application" == diplacam && -n ${fields[conditioning_cache]:-${DIPLA_CONDITIONING_CACHE:-}} ]]; then
-  [[ "$backend" == onnx && "${fields[cmaes]:-false}" != true ]] || fail 'Conditioning cache needs diffusion ONNX'
+  [[ "$backend" == onnx && "${fields[cmaes]:-false}" != true && "${selected_adapter:-}" == dipla_ddim_v1 ]] || fail 'Conditioning cache needs diffusion ONNX'
   cache=$(resolve_input "${fields[conditioning_cache]:-$DIPLA_CONDITIONING_CACHE}")
   for asset in bundle.ini encoder.ini denoiser.ini encoder.onnx denoiser.onnx manifest.json; do
     copy_file "$cache/$asset" "$destination/conditioning-cache/$asset"

@@ -402,6 +402,7 @@ int main(int argc, char** argv) {
         dipla::Survey survey(field, experiment);
         survey.observe(position[0], position[1], 1);
         dipla::Waypoints route{};
+        const char* planner_name = "cmaes comparison_only=true onnx=false";
         if (cmaes) {
             const auto result = survey.compare(position, comparison);
             // Never print half a route as a successful eight-point result.
@@ -409,10 +410,9 @@ int main(int argc, char** argv) {
             route = *result;
         } else {
             dipla::Network network(model, metadata, network_options);
+            planner_name = dipla::model_kind_name(network.kind());
             dipla::Noise noise{};
-            // Repeatable diffusion noise, independent of Survey's sensor RNG.
-            // The sampler expects axis-major X/Y/Z blocks. Matching this seed
-            // alone does not reproduce NumPy's different random-number stream.
+            // Repeatable sampler stream, independent of Survey's sensor RNG.
             std::mt19937_64 generator(experiment.diffusion_seed);
             std::normal_distribution<double> normal;
             for (double& value : noise) value = normal(generator);
@@ -421,7 +421,7 @@ int main(int argc, char** argv) {
         // Apply flight preparation once, regardless of which planner produced
         // the route. Keeping padding outside sample() preserves raw model parity.
         dipla::apply_flight_margin(route, experiment.flight_margin_cells);
-        std::cerr << "diplacam planner=" << (cmaes ? "cmaes comparison_only=true onnx=false" : "diffusion onnx=true") << '\n';
+        std::cerr << "diplacam planner=" << planner_name << (cmaes ? "" : " onnx=true") << '\n';
         std::cerr << "diplacam field_fnv1a=" << survey.field_digest() << " total_variance=" << survey.total_variance()
                   << " actual_agl_m=2 predicted_z_discarded=true\n";
         // stdout is a machine-readable contract: no banners, diagnostics, or Z

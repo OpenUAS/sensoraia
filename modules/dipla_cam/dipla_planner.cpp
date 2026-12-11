@@ -78,17 +78,30 @@ void initialize_runtime(const std::string& onnx_lib_path) {
         throw std::runtime_error(error.data());
 }
 
+const char* model_kind_name(ModelKind kind) noexcept {
+    switch (kind) {
+        case ModelKind::Diffusion: return "diffusion";
+        case ModelKind::Mdn: return "mdn";
+        case ModelKind::Imitate: return "imitate";
+    }
+    return "diffusion";
+}
+
 namespace {
 constexpr std::size_t metadata_byte_limit = 16 * 1024;
 constexpr std::size_t metadata_arena_bytes = 64 * 1024;
 constexpr std::size_t runtime_error_capacity = 16 * 1024;
 constexpr std::size_t field_byte_limit = 2 * 1024 * 1024;
 constexpr std::size_t field_row_byte_limit = 256;
+/** Upper bound on mixture components accepted in bounded MDN exports. */
+constexpr std::size_t max_mdn_components = 16;
 constexpr double field_alignment_tolerance_m = 1e-9;
 constexpr std::uint64_t fnv_offset_basis = UINT64_C(14695981039346656037);
 constexpr std::uint64_t fnv_prime = UINT64_C(1099511628211);
 constexpr double xy_half_extent_m = DIPLA_FIELD_EXTENT_M / 2.0;
 constexpr double model_z_half_range_m = (DIPLA_MODEL_Z_MAX_M - DIPLA_MODEL_Z_MIN_M) / 2.0;
+/** Square root of two used by the exact standard-normal CDF transform. */
+constexpr double sqrt_two = 1.41421356237309504880;
 
 /** @brief One named training-time affine normalization. */
 struct Normalization {
@@ -104,6 +117,25 @@ bool inside_field(double east, double north) {
 std::size_t cell_index(std::size_t row, std::size_t column) { return row * DIPLA_GRID_SIDE + column; }
 
 /**
+ * @brief Look up an optional unique member of a metadata object.
+ * @param[in] tree JSON object to inspect.
+ * @param[in] key Member name, compared in full.
+ * @return Pointer to the member value if present, or nullptr when absent.
+ * @throws std::runtime_error If @p tree is not an object or contains duplicate keys.
+ */
+const jsonbourne_val* find_metadata_member(const jsonbourne_val& tree, std::string_view key) {
+    if (tree.type != JSONBOURNE_TYPE_OBJ) throw std::runtime_error("Expected metadata object");
+    const auto& object = *static_cast<const jsonbourne_obj*>(tree.ptr);
+    const jsonbourne_val* found = nullptr;
+    for (const auto* member = object.first; member; member = member->next) {
+        if (std::string_view(member->key->str, member->key->len) != key) continue;
+        if (found) throw std::runtime_error("Duplicate metadata member: " + std::string(key));
+        found = member->val;
+    }
+    return found;
+}
+
+/**
  * @brief Find a unique required member of a metadata object.
  * @details Length-aware comparison handles decoded keys without accepting
  * embedded-NUL prefixes or ambiguous duplicate members. Different JSON tools
@@ -116,16 +148,32 @@ std::size_t cell_index(std::size_t row, std::size_t column) { return row * DIPLA
  * @warning Do not retain the returned reference beyond the parser arena's lifetime.
  */
 const jsonbourne_val& metadata_member(const jsonbourne_val& tree, std::string_view key) {
-    if (tree.type != JSONBOURNE_TYPE_OBJ) throw std::runtime_error("Expected metadata object");
-    const auto& object = *static_cast<const jsonbourne_obj*>(tree.ptr);
-    const jsonbourne_val* found = nullptr;
-    for (const auto* member = object.first; member; member = member->next) {
-        if (std::string_view(member->key->str, member->key->len) != key) continue;
-        if (found) throw std::runtime_error("Duplicate metadata member: " + std::string(key));
-        found = member->val;
-    }
+    const auto* found = find_metadata_member(tree, key);
     if (!found) throw std::runtime_error("Missing metadata member: " + std::string(key));
     return *found;
+}
+
+/**
+ * @brief Unpack and clamp axis-major normalized `[3, 8]` coordinates into metres.
+ * @param[in] values Pointer to `3 * points` float32 values ordered as X, Y, Z blocks.
+ * @return Eight ordered XYZ waypoints clamped to `[0, 100]` XY and `[10, 40]` Z.
+ * @throws std::runtime_error If any predicted coordinate is nonfinite.
+ */
+Waypoints denormalize_clamped_waypoints(const float* values) {
+    for (std::size_t index = 0; index < DIPLA_COORDINATE_COUNT * points; ++index)
+        if (!std::isfinite(values[index])) throw std::runtime_error("Nonfinite network output");
+    Waypoints result{};
+    for (std::size_t waypoint = 0; waypoint < points; ++waypoint) {
+        const double east = std::clamp((static_cast<double>(values[waypoint]) + 1.0) * xy_half_extent_m,
+                                       0.0, DIPLA_FIELD_EXTENT_M);
+        const double north = std::clamp((static_cast<double>(values[points + waypoint]) + 1.0) * xy_half_extent_m,
+                                        0.0, DIPLA_FIELD_EXTENT_M);
+        const double altitude = std::clamp(
+            (static_cast<double>(values[2 * points + waypoint]) + 1.0) * model_z_half_range_m + DIPLA_MODEL_Z_MIN_M,
+            DIPLA_MODEL_Z_MIN_M, DIPLA_MODEL_Z_MAX_M);
+        result[waypoint] = {{east, north, altitude}};
+    }
+    return result;
 }
 
 /**
@@ -306,14 +354,22 @@ struct Network::State {
         }
     };
     std::unique_ptr<ConditioningCache> conditioning_cache;
+    /** Loaded neural planner family (`Diffusion`, `Mdn`, or `Imitate`). */
+    ModelKind model_kind = ModelKind::Diffusion;
     /** Shared session borrowing this state's fixed buffers. */
     onnx_session session{};
     /** Whole-plan cooperative deadline; zero disables the local timer. */
     unsigned timeout_ms = 0;
+    /** Number of mixture components when `model_kind == ModelKind::Mdn`. */
+    std::size_t component_count = 0;
     /** Float32 graph input: eight X values, then eight Y, then eight Z, not interleaved XYZ. */
     std::array<float, DIPLA_COORDINATE_COUNT * points> candidate{};
-    /** Noise prediction written by the ONNX graph for each reverse step. */
+    /** Noise or direct waypoint prediction written by single-route ONNX graphs. */
     std::array<float, DIPLA_COORDINATE_COUNT * points> predicted{};
+    /** Unnormalized log-weights `[1, K]` written by MDN ONNX graphs. */
+    std::vector<float> mixture_logits;
+    /** Normalized component trajectories `[1, K, 3, 8]` written by MDN ONNX graphs. */
+    std::vector<float> component_waypoints;
     /** NCHW map input: mean, variance, marker; each channel uses row * 51 + column. */
     std::array<float, DIPLA_MAP_CHANNEL_COUNT * cells> maps{};
     /** Normalized current pose tensor, ordered east/north/altitude. */
@@ -326,6 +382,38 @@ struct Network::State {
     std::array<double, DIPLA_DIFFUSION_STEPS> alpha{};
     /** Center/scale pairs for mean, variance, and log1p(total variance), in that order. */
     Normalization mean_normalization, variance_normalization, total_normalization;
+
+    /**
+     * @brief Validate belief/pose inputs and populate the shared conditioning tensors.
+     * @param[in] belief Posterior mean and variance on the 51-by-51 grid.
+     * @param[in] current_position Local east, north, and actual altitude in metres.
+     */
+    void prepare_conditioning(const Belief& belief, const std::array<double, 3>& current_position) {
+        for (double value : current_position) if (!std::isfinite(value)) throw std::runtime_error("Nonfinite position");
+        if (!inside_field(current_position[0], current_position[1]))
+            throw std::runtime_error("Position outside field");
+        std::fill(maps.begin(), maps.end(), 0.0f);
+        double variance_sum = 0;
+        for (std::size_t cell = 0; cell < cells; ++cell) {
+            if (!std::isfinite(belief.mean[cell]) || !std::isfinite(belief.variance[cell]) || belief.variance[cell] < 0)
+                throw std::runtime_error("Invalid belief cell");
+            maps[cell] = (static_cast<float>(belief.mean[cell]) - static_cast<float>(mean_normalization.center)) /
+                         static_cast<float>(mean_normalization.scale);
+            maps[cells + cell] = (static_cast<float>(belief.variance[cell]) - static_cast<float>(variance_normalization.center)) /
+                                 static_cast<float>(variance_normalization.scale);
+            variance_sum += belief.variance[cell];
+            if (!std::isfinite(maps[cell]) || !std::isfinite(maps[cells + cell]))
+                throw std::runtime_error("Belief normalization overflow");
+        }
+        const auto column = static_cast<std::size_t>(std::clamp(std::nearbyint(current_position[0] / DIPLA_GRID_STEP_M), 0.0, double(DIPLA_GRID_SIDE - 1U)));
+        const auto row = static_cast<std::size_t>(std::clamp(std::nearbyint(current_position[1] / DIPLA_GRID_STEP_M), 0.0, double(DIPLA_GRID_SIDE - 1U)));
+        maps[2 * cells + cell_index(row, column)] = 1;
+        position = {{static_cast<float>(current_position[0] / xy_half_extent_m - 1.0),
+                     static_cast<float>(current_position[1] / xy_half_extent_m - 1.0),
+                     static_cast<float>((current_position[2] - DIPLA_MODEL_Z_MIN_M) / model_z_half_range_m - 1.0)}};
+        total[0] = static_cast<float>((std::log1p(variance_sum) - total_normalization.center) / total_normalization.scale);
+        if (!std::isfinite(total[0])) throw std::runtime_error("Variance normalization overflow");
+    }
 
     /**
       * @brief Validate the export contract before binding a reusable ONNX session.
@@ -344,16 +432,11 @@ struct Network::State {
         : timeout_ms(policy.timeout_ms) {
         std::ifstream input(metadata, std::ios::binary);
         if (!input) throw std::runtime_error("Cannot open metadata: " + metadata);
-        // Read one byte beyond the accepted 16 KiB to detect oversize input
-        // without loading an arbitrary file. The arena separately bounds the
-        // decoded tree; a small JSON file can still contain many tiny nodes.
         std::array<char, metadata_byte_limit + 1> contents{};
         input.read(contents.data(), contents.size());
         if (input.bad()) throw std::runtime_error("Cannot read metadata: " + metadata);
         const auto size = static_cast<std::size_t>(input.gcount());
         if (size > metadata_byte_limit) throw std::runtime_error("Metadata too large");
-        // JSON nodes need proper alignment, not merely enough bytes. The
-        // module builds JSONbourne with a separate 16-container depth limit.
         alignas(std::max_align_t) std::array<unsigned char, metadata_arena_bytes> storage;
         jsonbourne_read_err parsed{};
         const auto* tree = jsonbourne_read_buf(contents.data(), size, JSONBOURNE_READ_NOFLAG,
@@ -364,17 +447,15 @@ struct Network::State {
             throw std::runtime_error("Metadata JSON exceeds 16-level nesting limit");
         if (!tree) throw std::runtime_error("Invalid metadata JSON at byte " + std::to_string(parsed.pos));
         const auto& world = metadata_member(*tree, "world");
-        const auto& diffusion = metadata_member(*tree, "diffusion");
-        /** @todo Centralize the supported world and schedule contract. Changing
-         * these checks alone is not model support: update the public sizes,
-         * tensor shapes, grid indexing, sampler loop, and coordinate transforms
-         * together, then rerun the reference cases. Until then, reject drift. */
+        const auto* diffusion_ptr = find_metadata_member(*tree, "diffusion");
+        const auto* policy_ptr = find_metadata_member(*tree, "policy");
+        if (diffusion_ptr && policy_ptr)
+            throw std::runtime_error("Conflicting diffusion and policy metadata sections");
+        if (!diffusion_ptr && !policy_ptr)
+            throw std::runtime_error("Missing metadata member: diffusion or policy");
         if (metadata_integer(world, "grid") != DIPLA_GRID_SIDE || finite_number(world, "xy_scale_m") != DIPLA_FIELD_EXTENT_M ||
-            finite_number(world, "z_min_m") != DIPLA_MODEL_Z_MIN_M || finite_number(world, "z_max_m") != DIPLA_MODEL_Z_MAX_M ||
-            metadata_integer(diffusion, "T") != DIPLA_DIFFUSION_STEPS || metadata_integer(diffusion, "num_waypoints") != points)
+            finite_number(world, "z_min_m") != DIPLA_MODEL_Z_MIN_M || finite_number(world, "z_max_m") != DIPLA_MODEL_Z_MAX_M)
             throw std::runtime_error("Unsupported model world/schedule contract");
-        // Centers may be signed, but every scale must be positive: a zero
-        // divisor breaks normalization and a negative one reverses its meaning.
         struct Transform { const char* center; const char* scale; Normalization& destination; };
         const Transform transforms[] = {
             {"mean_center", "mean_scale", mean_normalization},
@@ -387,47 +468,79 @@ struct Network::State {
             transform.destination.scale = finite_number(scales, transform.scale);
             if (transform.destination.scale <= 0) throw std::runtime_error("Invalid normalization scale");
         }
-        const auto& schedule_node = metadata_member(diffusion, "alphas_cumprod");
-        // The denoiser predicts noise for this schedule; changing or reordering
-        // alpha levels is an algorithm change, not an interchangeable setting.
-        if (schedule_node.type != JSONBOURNE_TYPE_ARR) throw std::runtime_error("Expected diffusion schedule array");
-        const auto& schedule = *static_cast<const jsonbourne_arr*>(schedule_node.ptr);
-        if (schedule.len != alpha.size())
-            throw std::runtime_error("Incomplete diffusion schedule");
-        double previous = 1.0;
-        const auto* entry = schedule.first;
-        for (std::size_t index = 0; index < alpha.size(); ++index) {
-            const double value = metadata_number(*entry->val);
-            if (!std::isfinite(value) || value <= 0 || value >= previous)
-                throw std::runtime_error("Invalid diffusion schedule");
-            alpha[index] = value;
-            previous = value;
-            entry = entry->next;
+        std::vector<onnx_tensor> inputs;
+        std::vector<onnx_tensor> outputs;
+        const char* expected_adapter = "dipla_ddim_v1";
+        if (diffusion_ptr) {
+            model_kind = ModelKind::Diffusion;
+            const auto& diffusion = *diffusion_ptr;
+            if (metadata_integer(diffusion, "T") != DIPLA_DIFFUSION_STEPS || metadata_integer(diffusion, "num_waypoints") != points)
+                throw std::runtime_error("Unsupported model world/schedule contract");
+            const auto& schedule_node = metadata_member(diffusion, "alphas_cumprod");
+            if (schedule_node.type != JSONBOURNE_TYPE_ARR) throw std::runtime_error("Expected diffusion schedule array");
+            const auto& schedule = *static_cast<const jsonbourne_arr*>(schedule_node.ptr);
+            if (schedule.len != alpha.size())
+                throw std::runtime_error("Incomplete diffusion schedule");
+            double previous = 1.0;
+            const auto* entry = schedule.first;
+            for (std::size_t index = 0; index < alpha.size(); ++index) {
+                const double value = metadata_number(*entry->val);
+                if (!std::isfinite(value) || value <= 0 || value >= previous)
+                    throw std::runtime_error("Invalid diffusion schedule");
+                alpha[index] = value;
+                previous = value;
+                entry = entry->next;
+            }
+            inputs = {
+                {"x", ONNX_FLOAT32, 3, {1,DIPLA_COORDINATE_COUNT,points}, candidate.data(), sizeof(candidate)},
+                {"t", ONNX_INT64, 1, {1}, timestep.data(), sizeof(timestep)},
+                {"meanvarmarker_map", ONNX_FLOAT32, 4, {1,DIPLA_MAP_CHANNEL_COUNT,DIPLA_GRID_SIDE,DIPLA_GRID_SIDE}, maps.data(), sizeof(maps)},
+                {"current_position", ONNX_FLOAT32, 2, {1,DIPLA_COORDINATE_COUNT}, position.data(), sizeof(position)},
+                {"total_variance_condition", ONNX_FLOAT32, 2, {1,1}, total.data(), sizeof(total)}
+            };
+            outputs = {
+                {"noise_pred", ONNX_FLOAT32, 3, {1,DIPLA_COORDINATE_COUNT,points}, predicted.data(), sizeof(predicted)}
+            };
+        } else {
+            if (!policy.conditioning_cache.empty())
+                throw std::runtime_error("Conditioning cache requires a diffusion model");
+            const auto& model_policy = *policy_ptr;
+            if (metadata_integer(model_policy, "num_waypoints") != static_cast<int>(points))
+                throw std::runtime_error("Unsupported model world/schedule contract");
+            inputs = {
+                {"meanvarmarker_map", ONNX_FLOAT32, 4, {1,DIPLA_MAP_CHANNEL_COUNT,DIPLA_GRID_SIDE,DIPLA_GRID_SIDE}, maps.data(), sizeof(maps)},
+                {"current_position", ONNX_FLOAT32, 2, {1,DIPLA_COORDINATE_COUNT}, position.data(), sizeof(position)},
+                {"total_variance_condition", ONNX_FLOAT32, 2, {1,1}, total.data(), sizeof(total)}
+            };
+            if (find_metadata_member(model_policy, "num_components")) {
+                model_kind = ModelKind::Mdn;
+                expected_adapter = "dipla_mdn_v1";
+                const int parsed_components = metadata_integer(model_policy, "num_components");
+                if (parsed_components < 1 || static_cast<std::size_t>(parsed_components) > max_mdn_components)
+                    throw std::runtime_error("Unsupported MDN component count");
+                component_count = static_cast<std::size_t>(parsed_components);
+                mixture_logits.assign(component_count, 0.0f);
+                component_waypoints.assign(component_count * DIPLA_COORDINATE_COUNT * points, 0.0f);
+                const auto k = static_cast<int64_t>(component_count);
+                outputs = {
+                    {"mixture_logits", ONNX_FLOAT32, 2, {1, k}, mixture_logits.data(), mixture_logits.size() * sizeof(float)},
+                    {"component_waypoints_normalized", ONNX_FLOAT32, 4, {1, k, DIPLA_COORDINATE_COUNT, points},
+                     component_waypoints.data(), component_waypoints.size() * sizeof(float)}
+                };
+            } else {
+                model_kind = ModelKind::Imitate;
+                expected_adapter = "dipla_imitate_v1";
+                outputs = {
+                    {"waypoints_normalized", ONNX_FLOAT32, 3, {1,DIPLA_COORDINATE_COUNT,points}, predicted.data(), sizeof(predicted)}
+                };
+            }
         }
-        // Names, element types, ranks, and axis order are the export ABI. A
-        // correctly sized buffer is not enough if X and waypoint axes swap.
-        const onnx_tensor inputs[] = {
-            {"x", ONNX_FLOAT32, 3, {1,DIPLA_COORDINATE_COUNT,points}, candidate.data(), sizeof(candidate)},
-            {"t", ONNX_INT64, 1, {1}, timestep.data(), sizeof(timestep)},
-            /** @todo Derive this shape from the same supported-grid contract
-             * as maps and Belief; do not independently make only the binding dynamic. */
-            {"meanvarmarker_map", ONNX_FLOAT32, 4, {1,DIPLA_MAP_CHANNEL_COUNT,DIPLA_GRID_SIDE,DIPLA_GRID_SIDE}, maps.data(), sizeof(maps)},
-            {"current_position", ONNX_FLOAT32, 2, {1,DIPLA_COORDINATE_COUNT}, position.data(), sizeof(position)},
-            {"total_variance_condition", ONNX_FLOAT32, 2, {1,1}, total.data(), sizeof(total)}
-        };
-        const onnx_tensor outputs[] = {
-            {"noise_pred", ONNX_FLOAT32, 3, {1,DIPLA_COORDINATE_COUNT,points}, predicted.data(), sizeof(predicted)}
-        };
         std::array<char, runtime_error_capacity> error{};
         if (!policy.descriptor.empty()) {
-            // JSON describes the maths; the optional descriptor also binds
-            // graph bytes and the adapter/tensor ABI. Check both so a swapped
-            // export cannot borrow a familiar filename and pass unnoticed.
-            // Integrity checking is not authentication of the model's author.
             inference_model bundle{};
             if (!inference_model_read(&bundle, policy.descriptor.c_str(), model.c_str(), error.data(), error.size()))
                 throw std::runtime_error(error.data());
-            if (std::string(bundle.adapter) != "dipla_ddim_v1" || bundle.input_count != std::size(inputs) || bundle.output_count != std::size(outputs))
+            if (std::string(bundle.adapter) != expected_adapter || bundle.input_count != inputs.size() || bundle.output_count != outputs.size())
                 throw std::runtime_error("Unsupported Diplacam model descriptor adapter");
             const auto matches = [](const onnx_tensor& declared, const onnx_tensor& expected) {
                 if (std::string(declared.name) != expected.name || declared.type != expected.type ||
@@ -436,14 +549,15 @@ struct Network::State {
                     if (declared.dimensions[axis] != expected.dimensions[axis]) return false;
                 return true;
             };
-            for (std::size_t index = 0; index < std::size(inputs); ++index)
+            for (std::size_t index = 0; index < inputs.size(); ++index)
                 if (!matches(bundle.inputs[index], inputs[index])) throw std::runtime_error("Diplacam descriptor input mismatch");
-            if (!matches(bundle.outputs[0], outputs[0])) throw std::runtime_error("Diplacam descriptor output mismatch");
+            for (std::size_t index = 0; index < outputs.size(); ++index)
+                if (!matches(bundle.outputs[index], outputs[index])) throw std::runtime_error("Diplacam descriptor output mismatch");
         }
         const onnx_session_options options{policy.threads, nullptr};
         if (!policy.conditioning_cache.empty()) {
-            conditioning_cache = std::make_unique<ConditioningCache>(policy.conditioning_cache, model, inputs, outputs, options);
-        } else if (!onnx_session_open(&session, model.c_str(), inputs, std::size(inputs), outputs, std::size(outputs), &options,
+            conditioning_cache = std::make_unique<ConditioningCache>(policy.conditioning_cache, model, inputs.data(), outputs.data(), options);
+        } else if (!onnx_session_open(&session, model.c_str(), inputs.data(), inputs.size(), outputs.data(), outputs.size(), &options,
                                error.data(), error.size())) throw std::runtime_error(error.data());
     }
 
@@ -467,17 +581,50 @@ Network::Network(const std::string& model, const std::string& metadata, const Ne
 /** @details Destroy State through its owner so the session closes before its buffers disappear. */
 Network::~Network() = default;
 
+ModelKind Network::kind() const noexcept {
+    return state_->model_kind;
+}
+
+MdnPrediction Network::predict_mdn(const Belief& belief, const std::array<double, 3>& position) {
+    auto& state = *state_;
+    if (state.model_kind != ModelKind::Mdn)
+        throw std::runtime_error("MDN prediction requires an MDN model");
+    const std::uint64_t deadline = state.timeout_ms ? onnx_monotonic_us() + std::uint64_t(state.timeout_ms) * 1000 : 0;
+    state.prepare_conditioning(belief, position);
+    std::array<char, 1024> error{};
+    if (!onnx_session_run(&state.session, deadline, error.data(), error.size()))
+        throw std::runtime_error(error.data());
+    double max_logit = -std::numeric_limits<double>::infinity();
+    for (float logit : state.mixture_logits) {
+        if (!std::isfinite(logit)) throw std::runtime_error("Nonfinite network output");
+        max_logit = std::max(max_logit, static_cast<double>(logit));
+    }
+    MdnPrediction prediction;
+    prediction.pi.resize(state.component_count, 0.0);
+    prediction.components.resize(state.component_count);
+    double sum = 0.0;
+    for (std::size_t component = 0; component < state.component_count; ++component) {
+        prediction.pi[component] = std::exp(static_cast<double>(state.mixture_logits[component]) - max_logit);
+        sum += prediction.pi[component];
+    }
+    if (!std::isfinite(sum) || sum <= 0.0) throw std::runtime_error("Invalid MDN mixture weights");
+    const std::size_t stride = DIPLA_COORDINATE_COUNT * points;
+    for (std::size_t component = 0; component < state.component_count; ++component) {
+        prediction.pi[component] /= sum;
+        prediction.components[component] = denormalize_clamped_waypoints(state.component_waypoints.data() + component * stride);
+    }
+    return prediction;
+}
+
 /**
  * @details
- * This is the complete sampler, not one neural-network pass. Conditioning
- * inputs stay fixed while twenty noise predictions reconstruct one route.
- * The caller supplies initial noise so numerical tests can compare identical
- * inputs without depending on C++ and NumPy generating identical random streams.
+ * Dispatches to the validated export family while keeping world normalization,
+ * cooperative deadlines, and finite-input checks identical across models.
  *
  * @par Precision matters
- * Match the reference's float32 graph boundary and double-precision DDIM
- * arithmetic. Moving casts or simplifying apparently equivalent expressions
- * can change the trajectory over twenty steps; check reference parity first.
+ * Match the reference's float32 graph boundary and double-precision DDIM or
+ * softmax arithmetic. Moving casts or simplifying apparently equivalent
+ * expressions can change trajectories; check reference parity first.
  *
  * @note The deadline is cooperative and covers the whole plan. It is not a
  * hard real-time guarantee or a fresh allowance for each network call.
@@ -485,52 +632,35 @@ Network::~Network() = default;
  */
 Waypoints Network::sample(const Belief& belief, const std::array<double, 3>& position, const Noise& noise) {
     auto& state = *state_;
-    // One absolute budget covers preprocessing and every reverse step. Resetting
-    // it inside the loop would permit a much longer plan than the owner requested.
-    const std::uint64_t deadline = state.timeout_ms ? onnx_monotonic_us() + std::uint64_t(state.timeout_ms) * 1000 : 0;
-    for (double value : position) if (!std::isfinite(value)) throw std::runtime_error("Nonfinite position");
-    if (!inside_field(position[0], position[1]))
-        throw std::runtime_error("Position outside field");
-    // The third map channel is a one-hot pose marker; clearing all channels
-    // first prevents a previous sample's marker leaking into this inference.
-    std::fill(state.maps.begin(), state.maps.end(), 0.0f);
-    double total = 0;
-    // The model sees normalized float32 cell channels, but total variance is
-    // summed from the original doubles before its separate log1p transform.
-    // Preserve this boundary to match the reference, not just its algebra.
-    for (std::size_t cell = 0; cell < cells; ++cell) {
-        if (!std::isfinite(belief.mean[cell]) || !std::isfinite(belief.variance[cell]) || belief.variance[cell] < 0)
-            throw std::runtime_error("Invalid belief cell");
-        state.maps[cell] = (static_cast<float>(belief.mean[cell]) - static_cast<float>(state.mean_normalization.center)) /
-                   static_cast<float>(state.mean_normalization.scale);
-        state.maps[cells + cell] = (static_cast<float>(belief.variance[cell]) - static_cast<float>(state.variance_normalization.center)) /
-                       static_cast<float>(state.variance_normalization.scale);
-        total += belief.variance[cell];
-        if (!std::isfinite(state.maps[cell]) || !std::isfinite(state.maps[cells + cell]))
-            throw std::runtime_error("Belief normalization overflow");
+    for (double value : noise) if (!std::isfinite(value)) throw std::runtime_error("Nonfinite noise");
+    if (state.model_kind == ModelKind::Mdn) {
+        const auto prediction = predict_mdn(belief, position);
+        const double uniform01 = std::clamp(0.5 * std::erfc(-noise[0] / sqrt_two), 0.0, std::nextafter(1.0, 0.0));
+        double cumulative = 0.0;
+        std::size_t selected = prediction.components.size() - 1U;
+        for (std::size_t component = 0; component < prediction.pi.size(); ++component) {
+            cumulative += prediction.pi[component];
+            if (uniform01 < cumulative) {
+                selected = component;
+                break;
+            }
+        }
+        return prediction.components[selected];
     }
-    // East selects a column and north a row: the marker is [y, x], not [x, y].
-    // nearbyint matches NumPy's ties-to-even rounding under the default FP
-    // rounding mode; clamping keeps boundary poses inside the 51-by-51 map.
-    const auto column = static_cast<std::size_t>(std::clamp(std::nearbyint(position[0] / DIPLA_GRID_STEP_M), 0.0, double(DIPLA_GRID_SIDE - 1U)));
-    const auto row = static_cast<std::size_t>(std::clamp(std::nearbyint(position[1] / DIPLA_GRID_STEP_M), 0.0, double(DIPLA_GRID_SIDE - 1U)));
-    state.maps[2 * cells + cell_index(row, column)] = 1;
-    // Pass actual altitude, even in the 2 m demo outside the trained 10..40 m
-    // band. Pretending to be at 10 m would misdescribe the aircraft to the model;
-    // preserving this input does not establish model quality at low altitude.
-    /** @todo Share XY and Z normalization bounds with metadata validation and
-     * output denormalization. These are training scales, not flight-height settings. */
-    state.position = {{static_cast<float>(position[0] / xy_half_extent_m - 1.0), static_cast<float>(position[1] / xy_half_extent_m - 1.0),
-                       static_cast<float>((position[2] - DIPLA_MODEL_Z_MIN_M) / model_z_half_range_m - 1.0)}};
-    state.total[0] = static_cast<float>((std::log1p(total) - state.total_normalization.center) / state.total_normalization.scale);
-    if (!std::isfinite(state.total[0])) throw std::runtime_error("Variance normalization overflow");
+    const std::uint64_t deadline = state.timeout_ms ? onnx_monotonic_us() + std::uint64_t(state.timeout_ms) * 1000 : 0;
+    state.prepare_conditioning(belief, position);
+    if (state.model_kind == ModelKind::Imitate) {
+        std::array<char, 1024> error{};
+        if (!onnx_session_run(&state.session, deadline, error.data(), error.size()))
+            throw std::runtime_error(error.data());
+        return denormalize_clamped_waypoints(state.predicted.data());
+    }
     if (state.conditioning_cache) {
         std::array<char, 1024> error{};
         if (!onnx_session_run(&state.conditioning_cache->encoder, deadline, error.data(), error.size()))
             throw std::runtime_error(error.data());
     }
     Noise current = noise;
-    for (double value : current) if (!std::isfinite(value)) throw std::runtime_error("Nonfinite noise");
     // The graph predicts noise, not clean coordinates. Each reverse DDIM step
     // estimates x0, clamps that estimate to the trained normalized range, then
     // advances to the previous cumulative-alpha level without adding new noise
@@ -561,11 +691,6 @@ Waypoints Network::sample(const Belief& belief, const std::array<double, 3>& pos
     }
     Waypoints result{};
     for (std::size_t waypoint = 0; waypoint < points; ++waypoint) {
-        // Repack axis-major model output into waypoint-major application XYZ.
-        // Keep raw XY in 0..100 m and model Z in 10..40 m for reference parity;
-        // the publication boundary chooses flight XY padding and fixed height.
-        /** @todo Derive these inverse transforms from the same supported-world
-         * contract as input normalization. Changing just one direction rescales routes. */
         result[waypoint] = {{(current[waypoint] + 1.0) * xy_half_extent_m,
                      (current[points + waypoint] + 1.0) * xy_half_extent_m,
                      (current[2 * points + waypoint] + 1.0) * model_z_half_range_m + DIPLA_MODEL_Z_MIN_M}};

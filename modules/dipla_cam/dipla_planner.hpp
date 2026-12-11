@@ -38,6 +38,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace dipla {
 /** Number of cells in the supported 51-by-51 world grid. */
@@ -48,6 +49,31 @@ constexpr std::size_t points = DIPLA_WAYPOINT_COUNT;
 using Noise = std::array<double, DIPLA_COORDINATE_COUNT * points>;
 /** Eight ordered XYZ waypoints in local east/north/metre coordinates. */
 using Waypoints = std::array<std::array<double, DIPLA_COORDINATE_COUNT>, points>;
+
+/** @brief Neural planner export family selected by deployment metadata. */
+enum class ModelKind {
+    /** Twenty-step deterministic DDIM reverse denoiser (`dipla_ddim_v1`). */
+    Diffusion,
+    /** Single-pass mixture density network over candidate routes (`dipla_mdn_v1`). */
+    Mdn,
+    /** Single-pass direct waypoint regressor (`dipla_imitate_v1`). */
+    Imitate
+};
+
+/**
+ * @brief Return the stable diagnostic name of a neural planner family.
+ * @param kind Validated planner model family.
+ * @return Static lowercase label (`"diffusion"`, `"mdn"`, or `"imitate"`).
+ */
+const char* model_kind_name(ModelKind kind) noexcept;
+
+/** @brief Complete mixture-density output before categorical component selection. */
+struct MdnPrediction {
+    /** Normalized softmax mixture probabilities summing to one across components. */
+    std::vector<double> pi;
+    /** Clamped denormalized eight-waypoint XYZ trajectories in metres, one per component. */
+    std::vector<Waypoints> components;
+};
 
 /** @brief Startup-only synthetic experiment settings shared by both planners. */
 struct ExperimentOptions {
@@ -176,13 +202,34 @@ public:
     ~Network();
 
     /**
-     * @brief Run the complete deterministic DDIM sampler for a supplied noise vector.
-     * @details Belief channels and position are normalized according to model
-     * metadata; the eight XYZ outputs are converted back to metres. The supplied
-     * noise is not mutated, so identical inputs produce identical waypoints.
+     * @brief Identify which neural planner contract this network loaded.
+     * @return Loaded neural planner family.
+     */
+    ModelKind kind() const noexcept;
+
+    /**
+     * @brief Evaluate all mixture components and weights for an MDN model.
+     * @details Runs one forward pass, computes numerically stable softmax mixture
+     * weights, and clamps denormalized component waypoints to the model world.
      * @param belief Posterior mean and variance on the fixed world grid.
      * @param position Current local east, north, and actual altitude in metres.
-     * @param noise Initial 24-value standard-normal sample, grouped as X/Y/Z.
+     * @return Softmax probabilities and all component waypoint trajectories.
+     * @throws std::runtime_error If the loaded model is not MDN or inference fails.
+     */
+    MdnPrediction predict_mdn(const Belief& belief, const std::array<double, 3>& position);
+
+    /**
+     * @brief Sample eight waypoints in metres using the loaded neural planner.
+     * @details Belief channels and position are normalized according to model
+     * metadata; the eight XYZ outputs are converted back to metres. Diffusion
+     * runs the 20-step deterministic DDIM reverse process from @p noise; MDN
+     * runs one forward pass and draws one component with probability `pi` via
+     * the standard-normal CDF of `noise[0]`; imitation runs one deterministic
+     * forward pass. The supplied noise is not mutated, so identical inputs
+     * produce identical waypoints.
+     * @param belief Posterior mean and variance on the fixed world grid.
+     * @param position Current local east, north, and actual altitude in metres.
+     * @param noise Standard-normal sample vector of 24 finite values.
      * @return Eight ordered XYZ waypoints in metres.
      * @throws std::runtime_error If inputs are nonfinite/out of bounds or inference fails.
     * @pre One caller at a time owns this network; reusable tensors are mutable.

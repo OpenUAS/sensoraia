@@ -1,0 +1,30 @@
+<!DOCTYPE module SYSTEM "./module.dtd">
+
+<module name="digital_cam_shoot_rc"  dir="digital_cam">
+  <doc>
+    <description>
+      Digital camera control using radio channel.
+      A valid RC channel above 3000 triggers immediately, then once per second
+      while held high. Releasing the switch or losing RC stops RC-triggered shots.
+      Valid RC returning with the switch high resumes shooting immediately.
+      The switch is sampled at 4 Hz and works independently of autopilot mode.
+      It sends generic DC_SHOOT commands without changing autonomous autoshoot;
+      switching low does not cancel flight-plan or GCS photography.
+    </description>
+    <define name="DC_RADIO_SHOOT" value="RADIO_xxx" description="specifies the channel to be used to trigger the camera by radio transmiter"/>
+  </doc>
+  <dep>
+    <depends>radio_control_common,digital_cam|digital_cam_gpio|digital_cam_servo|digital_cam_uart|digital_cam_i2c|digital_cam_video|digital_cam_pprzlink</depends>
+  </dep>
+  <header>
+    <file name="dc_shoot_rc.h"/>
+  </header>
+
+  <periodic fun="dc_shoot_rc_periodic()" freq="4" autorun="TRUE"/>
+
+  <makefile>
+    <define name="DIGITAL_CAM_SHOOT_RC"/>
+    <file name="dc_shoot_rc.c"/>
+  </makefile>
+
+</module>

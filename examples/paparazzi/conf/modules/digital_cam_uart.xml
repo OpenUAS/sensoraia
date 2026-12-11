@@ -154,8 +154,13 @@
   <event fun="digital_cam_uart_event()"/>
   <makefile target="ap|sim|nps">
     <file name="uart_cam_ctrl.c"/>
-    <configure name="SENSORAIA_SRC" default="$(HOME)/develop/sensoraia"/>
+    <configure name="SENSORAIA_SRC" default="$(PAPARAZZI_HOME)/sw/ext/sensoraia"/>
     <raw>
+      ifeq ($(strip $(PAPARAZZI_HOME)),)
+      ifeq ($(origin SENSORAIA_SRC),file)
+      SENSORAIA_SRC = $(HOME)/paparazzi/sw/ext/sensoraia
+      endif
+      endif
       vpath usher_protocol.c $(SENSORAIA_SRC)/src
       vpath camera_control.c $(SENSORAIA_SRC)/src
       $(TARGET).CFLAGS += -I$(SENSORAIA_SRC)/src

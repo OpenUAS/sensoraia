@@ -114,22 +114,22 @@
       </module>
 
       <!-- Build into the airframe is a rangfinder Surertech VB22A 0xA4 (0x52 7bit) -->
+      <!--
       <module name="rangefinder_i2c"> 
         <configure name="RANGEFINDER_I2C_PORT" value="i2c2"/>
-        <configure name="RANGEFINDER_I2C_ADDR" value="0xA4"/> <!-- 0x52 in 7 bit -->
+        <configure name="RANGEFINDER_I2C_ADDR" value="0xA4"/>
         <configure name="RANGEFINDER_I2C_USE_FOR_AGL" value="TRUE"/>
         <configure name="RANGEFINDER_I2C_COMPENSATE_ROTATION" value="TRUE"/>
-        <configure name="RANGEFINDER_I2C_PERIODIC_FREQUENCY" value="100"/><!-- 200Hz possible according to datasheet -->
-        <define name="RANGEFINDER_I2C_USE_FILTER" value="FALSE"/><!-- not always needed VB22A filters internally quite well -->
+        <configure name="RANGEFINDER_I2C_PERIODIC_FREQUENCY" value="100"/>
+        <define name="RANGEFINDER_I2C_USE_FILTER" value="FALSE"/>
         <define name="RANGEFINDER_I2C_MEDIAN_SIZE" value="5"/>
         <define name="RANGEFINDER_I2C_MIN_RANGE" value="0.005" unit="m"/>
-        <define name="RANGEFINDER_I2C_MAX_RANGE" value="6.0" unit="m"/><!-- For e.g. VB22A Theoretically 20m at 90% reflectivity in daylight real useful range ~ 8m upto 0m-->
-        <!-- Sensor is centered in body X/Y and sits 4 mm above the belly contact plane. -->
+        <define name="RANGEFINDER_I2C_MAX_RANGE" value="6.0" unit="m"/>
         <define name="RANGEFINDER_I2C_OFFSET" value="0.004" unit="m"/>
-        <define name="RANGEFINDER_I2C_SCALE" value="0.001"/><!-- Since VB22A sensor is set to emit in millimeters per default-->
-        <define name="RANGEFINDER_I2C_READ_MODE_SINGLE" value="0x00"/><!-- Specifically to read for a VB22A sensor -->
-        <!-- <define name="RANGEFINDER_I2C_SYNC_SEND" value="TRUE"/> --><!-- Only enable while debugging via fast connetion, NOT mesh -->
+        <define name="RANGEFINDER_I2C_SCALE" value="0.001"/>
+        <define name="RANGEFINDER_I2C_READ_MODE_SINGLE" value="0x00"/>
       </module>
+      -->
 
       <module name="gps" type="ublox">
         <configure name="GPS_BAUD" value="B460800"/>
@@ -250,7 +250,6 @@
       <define name="NPS_SONAR_MIN_DIST" value="0.005"/>
       <define name="NPS_SONAR_MAX_DIST" value="6.0"/>
       <define name="SENSOR_SYNC_SEND_SONAR"/>
-      <define name="INS_BARO_ID" value="BARO_SIM_SENDER_ID"/>
       <module name="telemetry" type="transparent"/>
       <module name="imu" type="nps"/>
       <module name="gps" type="sim"/>
@@ -332,7 +331,7 @@
       <define name="NAV_DROP_USE_AGL_DIST" value="TRUE"/><!-- fall height from the rangefinder for the 2 m release -->
       <define name="NAV_DROP_RELEASE_WITH_DELAY" value="TRUE"/><!-- release on crossing RELEASE (approaching_time 0) -->
     </module>
-    <module name="wind_circle"/><!-- onboard wind from one circle, no datalink needed; mission4 orbit/star drop uses the state wind -->
+    <!-- <module name="wind_circle"/> -->
     <!-- <module name="nav" type="skid_landing"/> -->
 
     <!-- We have to choose on best suited for our takeoff-->
@@ -344,7 +343,7 @@
 
     <module name="agl_dist"/>
 
-    <module name="precision_landing"/>
+    <!-- <module name="precision_landing"/> -->
 
     <!-- Quite a good alternative for the catapult module in this case -->
     <!--<module name="takeoff_detect">-->
@@ -617,9 +616,12 @@
   </section>
 
   <section name="AIR_DATA" prefix="AIR_DATA_">
-    <define name="CALC_AIRSPEED" value="TRUE"/>
-    <define name="CALC_TAS_FACTOR" value="FALSE"/>
-    <define name="CALC_AMSL_BARO" value="TRUE"/>
+    <define name="DIFF_CALIB" type="array">
+      <field type="struct">
+        <field name="abi_id" value="SDP3X_SENDER_ID"/>
+        <field name="filter_freq" value="1.2"/>
+      </field>
+    </define>
   </section>
 
   <section name="AHRS" prefix="AHRS_">
@@ -812,6 +814,7 @@
 
 <!-- For the LiIon 3S1P Pack -->
   <section name="BAT">
+    <define name="BAT_CAPACITY" value="2200" unit="mAh"/>
     <define name="MAX_BAT_CAPACITY" value="2200" unit="mAh"/>
     <define name="MILLIAMP_AT_IDLE_THROTTLE" value="300" unit="mA"/>
     <define name="MILLIAMP_AT_FULL_THROTTLE" value="12000" unit="mA"/>

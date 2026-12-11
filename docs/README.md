@@ -295,9 +295,11 @@ make mora-deploy \
   MORA_INSTALL_DIR=/home/air/sensoraia
 ```
 
-Deployment stages the files, checks the package and runtime dependencies,
-backs up the installed release, and activates the service. The command reports
-the staging and backup paths.
+Deployment refreshes the package, stages the files, checks the package and
+runtime dependencies, backs up the installed release, and activates the
+service. If you overrode `CAMERA=<name>` on the command line instead of
+editing `camera.conf`, include `CAMERA=<name>` on `make mora-deploy` as well.
+The command reports the staging and backup paths.
 
 If activation needs a sudo password, use the interactive procedure in
 [Deployment recovery](usher-camera-pipeline.md#when-sudo-requires-your-password).

@@ -46,8 +46,15 @@ If your Paparazzi checkout is somewhere other than `~/paparazzi`, set
 `PAPARAZZI_HOME=/path/to/paparazzi ./kickstart.sh`.
 
 - `./kickstart.sh` links the Sensoraia checkout (`sw/ext/sensoraia`), flight
-  plans, and self-contained demo airframes/radios/telemetry into
-  `$PAPARAZZI_HOME/`, copies `sensoraia_demo_conf.xml` and the unified
+  plans, self-contained demo airframes/radios/telemetry, and EasyStar 3 JSBSim
+  NPS model files (`conf/simulator/jsbsim/aircraft/`) into `$PAPARAZZI_HOME/`,
+  installs/updates the required USHER Paparazzi module files
+  (`conf/modules/digital_cam_{uart,point,shoot_rc}.xml`,
+  `sw/airborne/modules/digital_cam/{uart_cam_ctrl,cam_point_nav}.{c,h}`,
+  `sw/airborne/modules/digital_cam/dc_shoot_rc.c`,
+  `sw/airborne/arch/linux/serial_port.{c,h}`, plus symlinks to
+  `src/usher_protocol.h` and `src/camera_control.h`) when missing or outdated on
+  Paparazzi `master`, copies `sensoraia_demo_conf.xml` and the unified
   `sensoraia_demo_control_panel.xml` into `conf/userconf/SENSORAIA/` (if not
   already present) so Paparazzi Center lists them, and points `conf/conf.xml`
   and `conf/control_panel.xml` to them (saving backups of any previous links
@@ -67,9 +74,14 @@ run these commands:
 export PAPARAZZI_HOME="$HOME/paparazzi"
 export SENSORAIA_ROOT="$HOME/develop/sensoraia"
 
-mkdir -p "$PAPARAZZI_HOME/conf/userconf/SENSORAIA" "$PAPARAZZI_HOME/sw/ext"
+mkdir -p "$PAPARAZZI_HOME/conf/userconf/SENSORAIA" \
+         "$PAPARAZZI_HOME/conf/modules" \
+         "$PAPARAZZI_HOME/conf/simulator/jsbsim/aircraft/Engines" \
+         "$PAPARAZZI_HOME/sw/airborne/modules/digital_cam" \
+         "$PAPARAZZI_HOME/sw/airborne/arch/linux" \
+         "$PAPARAZZI_HOME/sw/ext"
 
-# 1. Symlink Sensoraia into sw/ext/sensoraia plus flight plans, airframes, radio, and telemetry
+# 1. Symlink Sensoraia into sw/ext/sensoraia plus flight plans, airframes, radio, telemetry, and EasyStar 3 JSBSim model
 ln -s "$SENSORAIA_ROOT" \
       "$PAPARAZZI_HOME/sw/ext/sensoraia"
 ln -s "$SENSORAIA_ROOT/examples/paparazzi/conf/flight_plans/SENSORAIA" \
@@ -80,14 +92,39 @@ ln -s "$SENSORAIA_ROOT/examples/paparazzi/conf/radios/SENSORAIA" \
       "$PAPARAZZI_HOME/conf/radios/SENSORAIA"
 ln -s "$SENSORAIA_ROOT/examples/paparazzi/conf/telemetry/SENSORAIA" \
       "$PAPARAZZI_HOME/conf/telemetry/SENSORAIA"
+ln -sfn "$SENSORAIA_ROOT/examples/paparazzi/conf/simulator/jsbsim/aircraft/openuas_jsbsim_multiplex_easystar3.xml" \
+        "$PAPARAZZI_HOME/conf/simulator/jsbsim/aircraft/openuas_jsbsim_multiplex_easystar3.xml"
+ln -sfn "$SENSORAIA_ROOT/examples/paparazzi/conf/simulator/jsbsim/aircraft/Engines/roxxy_2830_1100.xml" \
+        "$PAPARAZZI_HOME/conf/simulator/jsbsim/aircraft/Engines/roxxy_2830_1100.xml"
+ln -sfn "$SENSORAIA_ROOT/examples/paparazzi/conf/simulator/jsbsim/aircraft/Engines/prop_7x6_folding.xml" \
+        "$PAPARAZZI_HOME/conf/simulator/jsbsim/aircraft/Engines/prop_7x6_folding.xml"
 
-# 2. Copy the demo aircraft list and unified control panel so Paparazzi Center discovers them
+# 2. Install the USHER digital_cam module files and link the shared protocol headers
+cp "$SENSORAIA_ROOT/examples/paparazzi/conf/modules/digital_cam_uart.xml" \
+   "$SENSORAIA_ROOT/examples/paparazzi/conf/modules/digital_cam_point.xml" \
+   "$SENSORAIA_ROOT/examples/paparazzi/conf/modules/digital_cam_shoot_rc.xml" \
+   "$PAPARAZZI_HOME/conf/modules/"
+cp "$SENSORAIA_ROOT/examples/paparazzi/sw/airborne/modules/digital_cam/uart_cam_ctrl.c" \
+   "$SENSORAIA_ROOT/examples/paparazzi/sw/airborne/modules/digital_cam/uart_cam_ctrl.h" \
+   "$SENSORAIA_ROOT/examples/paparazzi/sw/airborne/modules/digital_cam/cam_point_nav.c" \
+   "$SENSORAIA_ROOT/examples/paparazzi/sw/airborne/modules/digital_cam/cam_point_nav.h" \
+   "$SENSORAIA_ROOT/examples/paparazzi/sw/airborne/modules/digital_cam/dc_shoot_rc.c" \
+   "$PAPARAZZI_HOME/sw/airborne/modules/digital_cam/"
+cp "$SENSORAIA_ROOT/examples/paparazzi/sw/airborne/arch/linux/serial_port.c" \
+   "$SENSORAIA_ROOT/examples/paparazzi/sw/airborne/arch/linux/serial_port.h" \
+   "$PAPARAZZI_HOME/sw/airborne/arch/linux/"
+ln -sfn "$SENSORAIA_ROOT/src/usher_protocol.h" \
+        "$PAPARAZZI_HOME/sw/airborne/modules/digital_cam/usher_protocol.h"
+ln -sfn "$SENSORAIA_ROOT/src/camera_control.h" \
+        "$PAPARAZZI_HOME/sw/airborne/modules/digital_cam/camera_control.h"
+
+# 3. Copy the demo aircraft list and unified control panel so Paparazzi Center discovers them
 cp "$SENSORAIA_ROOT/examples/paparazzi/conf/userconf/SENSORAIA/sensoraia_demo_conf.xml" \
    "$PAPARAZZI_HOME/conf/userconf/SENSORAIA/sensoraia_demo_conf.xml"
 cp "$SENSORAIA_ROOT/examples/paparazzi/conf/userconf/SENSORAIA/sensoraia_demo_control_panel.xml" \
    "$PAPARAZZI_HOME/conf/userconf/SENSORAIA/sensoraia_demo_control_panel.xml"
 
-# 3. Optional: point active conf.xml and control_panel.xml at the Sensoraia files
+# 4. Optional: point active conf.xml and control_panel.xml at the Sensoraia files
 ln -sfn userconf/SENSORAIA/sensoraia_demo_conf.xml "$PAPARAZZI_HOME/conf/conf.xml"
 ln -sfn userconf/SENSORAIA/sensoraia_demo_control_panel.xml "$PAPARAZZI_HOME/conf/control_panel.xml"
 ```

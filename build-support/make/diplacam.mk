@@ -13,7 +13,7 @@ $(eval $(call sensoraia-version-header-rule,$(DIPLACAM_VERSION_HEADER),diplacam,
 
 .PHONY: diplacam-aigenlib diplacam-aigenlib-arm64
 .PHONY: diplacam diplacam-build diplacam-arm64 diplacam-clean
-.PHONY: diplacam-package diplacam-package-stage diplacam-package-native
+.PHONY: diplacam-package diplacam-package-native
 
 diplacam-aigenlib:
 	$(if $(MAKE_DRY_RUN),,+)\
@@ -102,12 +102,13 @@ $(DIPLA_OUTPUT): $(DIPLA_SOURCES) $(DIPLACAM_VERSION_HEADER) $(DIPLA_CONFIG_STAM
 	  fi; \
 	done; \
 	cmake --build '$(DIPLA_BUILD)'; \
-	temporary=$$(mktemp '$(DIPLA_OUTPUT).XXXXXX'); \
+	temporary=$$(mktemp '$(DIPLA_BUILD)/diplacam.XXXXXX'); \
 	trap 'rm -f "$$temporary"' EXIT; \
 	install -m 0755 '$(DIPLA_BUILD)/diplacam' "$$temporary"; \
 	'$(STRIP)' $(STRIPFLAGS) "$$temporary"; \
-	mv -f "$$temporary" '$(DIPLA_OUTPUT)'; \
+	mv -f "$$temporary" '$(DIPLA_BUILD)/diplacam.stripped'; \
 	trap - EXIT
+	install -m 0755 '$(BUILD_DIR)/diplacam/diplacam.stripped' '$(DIPLA_OUTPUT)'
 
 diplacam-arm64:
 	@test -f '$(IMX500_ARM64_SYSROOT)/usr/include/stdio.h' || { echo 'Prepare the Trixie SDK with make imx500-sdk first.' >&2; exit 1; }
@@ -121,14 +122,12 @@ diplacam-clean:
 
 $(eval $(call sensoraia-module-verify-rules,diplacam,bin/diplacam,bin/diplacam-arm64))
 
-diplacam-package-stage: private OUTPUT_SUFFIX = -arm64
-diplacam-package-stage:
+_DIPLA_MORA_GOALS = $(filter arm64 mora mora-package mora-release mora-deploy,$(MAKECMDGOALS))
+diplacam-package: private OUTPUT_SUFFIX = -arm64
+diplacam-package: $(if $(_DIPLA_MORA_GOALS),,diplacam-arm64) | $(if $(filter mora mora-package mora-release mora-deploy,$(MAKECMDGOALS)),mora) $(filter arm64,$(MAKECMDGOALS))
 	CROSS_COMPILE='$(CROSS_COMPILE)' DIPLA_RUNTIME_LIBRARY='$(DIPLA_RUNTIME_LIBRARY)' \
 	  DIPLA_WORKER_CONFIG='$(DIPLA_WORKER_CONFIG)' \
 	  bash build-support/package_diplacam.sh aarch64 '$(DIPLA_FIELD)'
-
-diplacam-package: diplacam-arm64
-	$(MAKE) diplacam-package-stage
 
 diplacam-package-native: diplacam
 	DIPLA_RUNTIME_LIBRARY='$(DIPLA_RUNTIME_LIBRARY)' DIPLA_WORKER_CONFIG='$(DIPLA_WORKER_CONFIG)' bash build-support/package_diplacam.sh x64 '$(DIPLA_FIELD)'

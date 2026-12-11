@@ -105,23 +105,23 @@ wake_mdns_target() {
 }
 
 ssh_ctl_dir=$(mktemp -d /tmp/mora-ssh.XXXXXX)
+ssh_opts=()
 cleanup_ssh() {
-  if [[ -S "$ssh_ctl_dir/S" && -x "$ssh_ctl_dir/ssh" ]]; then
-    "$ssh_ctl_dir/ssh" -O exit -- "$MORA_SSH_TARGET" >/dev/null 2>&1 || true
+  if [[ -S "$ssh_ctl_dir/S" ]]; then
+    ssh "${ssh_opts[@]}" -O exit -- "$MORA_SSH_TARGET" >/dev/null 2>&1 || true
   fi
   rm -rf -- "$ssh_ctl_dir"
 }
 trap cleanup_ssh EXIT
 
-ssh_opts=()
-if ssh_cfg=$(ssh -G -- "$MORA_SSH_TARGET" </dev/null 2>/dev/null); then
+if [[ $(type -t ssh || true) != function ]] && ssh_cfg=$(ssh -G -- "$MORA_SSH_TARGET" </dev/null 2>/dev/null); then
   ssh_host=$(awk '/^hostname / { print $2; exit }' <<<"$ssh_cfg")
   ssh_hostkey_alias=$(awk '/^hostkeyalias / { print $2; exit }' <<<"$ssh_cfg")
   ssh_proxy_cmd=$(awk '/^proxycommand / { sub(/^proxycommand /, ""); print; exit }' <<<"$ssh_cfg")
   ssh_proxy_jump=$(awk '/^proxyjump / { sub(/^proxyjump /, ""); print; exit }' <<<"$ssh_cfg")
   ssh_control_path=$(awk '/^controlpath / { sub(/^controlpath /, ""); print; exit }' <<<"$ssh_cfg")
 
-  if [[ -z "$ssh_control_path" || "$ssh_control_path" == none ]]; then
+  if [[ -n "$ssh_host" && ( -z "$ssh_control_path" || "$ssh_control_path" == none ) ]]; then
     ssh_opts+=(-o ControlMaster=auto -o ControlPersist=60s -o "ControlPath=$ssh_ctl_dir/S")
   fi
 
@@ -143,22 +143,19 @@ if ssh_cfg=$(ssh -G -- "$MORA_SSH_TARGET" </dev/null 2>/dev/null); then
       if [[ -z "$ssh_hostkey_alias" || "$ssh_hostkey_alias" == none ]]; then
         ssh_hostkey_alias=$ssh_host
       fi
-      ssh_opts+=(-o "HostName=$resolved_ip" -o "HostKeyAlias=$ssh_hostkey_alias")
+      if [[ "$resolved_ip" =~ ^[0-9a-fA-F:.]+$ && "$ssh_hostkey_alias" =~ ^[[:alnum:]._-]+$ ]]; then
+        ssh_opts+=(-o "HostName=$resolved_ip" -o "HostKeyAlias=$ssh_hostkey_alias")
+      fi
     fi
   fi
 fi
 
-{
-  printf '#!/usr/bin/env bash\nexec ssh'
-  for opt in "${ssh_opts[@]}"; do
-    printf ' %q' "$opt"
-  done
-  printf ' "$@"\n'
-} >"$ssh_ctl_dir/ssh"
-chmod 0700 "$ssh_ctl_dir/ssh"
-
 mora_ssh() {
-  "$ssh_ctl_dir/ssh" -T -- "$MORA_SSH_TARGET" "$@"
+  if (( ${#ssh_opts[@]} > 0 )); then
+    ssh "${ssh_opts[@]}" -T -- "$MORA_SSH_TARGET" "$@"
+  else
+    ssh "$MORA_SSH_TARGET" "$@"
+  fi
 }
 
 stage=$(mora_ssh \
@@ -169,7 +166,11 @@ if [[ "$stage" != "$MORA_INSTALL_DIR/$stage_name" || ! "$stage_name" =~ ^\.deplo
   exit 1
 fi
 
-rsync -e "$ssh_ctl_dir/ssh" --archive --human-readable --info=progress2 \
+rsync_opts=()
+if (( ${#ssh_opts[@]} > 0 )); then
+  rsync_opts+=(-e "ssh ${ssh_opts[*]}")
+fi
+rsync "${rsync_opts[@]}" --archive --human-readable --info=progress2 \
   "$MORA_PACKAGE_DIR/" "$MORA_SSH_TARGET:$stage/"
 
 echo "MORA USHER: validating and activating staged release"

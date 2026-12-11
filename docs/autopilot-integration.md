@@ -72,8 +72,11 @@ The supplied `Easystar_*` and `Bebop_DIPLACAM` demo aircraft already include
 everything needed. When adding Sensoraia to **your own Paparazzi aircraft**:
 
 1. **Point Paparazzi at Sensoraia's shared protocol headers/sources:**
-   Export `SENSORAIA_SRC=/path/to/sensoraia` in the environment before building
-   your aircraft in Paparazzi Center or `make`. `digital_cam_uart` compiles
+   Running `./kickstart.sh` once installs the updated `digital_cam_uart` /
+   `digital_cam_point` module files into `$PAPARAZZI_HOME` and links
+   `$PAPARAZZI_HOME/sw/ext/sensoraia`, which `digital_cam_uart` uses as its
+   default `SENSORAIA_SRC` (export `SENSORAIA_SRC=/path/to/sensoraia` only if
+   you build without `sw/ext/sensoraia`). `digital_cam_uart` compiles
    `usher_protocol.c` and `camera_control.c` directly from `$SENSORAIA_SRC/src`
    while preserving Paparazzi's standard `dc.c`/`dc.h` boundary.
 2. **Add `digital_cam_uart` to your airframe XML (`<target name="ap">` and `<target name="nps">`):**

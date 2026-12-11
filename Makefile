@@ -250,7 +250,7 @@ include build-support/make/camera-modules.mk
 
 .PHONY: arm64 mora imx500-sdk mora-package mora-deploy help
 
-arm64: $(ONNXRUNTIME_BIN_LIBRARIES)
+arm64:
 	$(MAKE) architecture-build BUILD_DIR=.build/arm64 OUTPUT_SUFFIX=-arm64 \
 	  IMX500_SYSROOT='$(IMX500_ARM64_SYSROOT)' OPTFLAGS='$(ARM64_OPTFLAGS)'
 
@@ -259,8 +259,7 @@ mora: arm64
 imx500-sdk:
 	IMX500_LIBCAMERA_VERSION='$(IMX500_LIBCAMERA_VERSION)' bash build-support/prepare_imx500_sdk.sh '$(IMX500_ARM64_SDK)'
 
-mora-package: mora
-	$(if $(filter 1,$(MORA_INCLUDE_DIPLACAM)),$(MAKE) diplacam-package-stage,@:)
+mora-package: mora $(if $(filter 1,$(MORA_INCLUDE_DIPLACAM)),diplacam-package)
 	MORA_PACKAGE_DIR='$(MORA_PACKAGE_DIR)' MORA_INSTALL_DIR='$(MORA_INSTALL_DIR)' \
 	  CROSS_COMPILE='$(CROSS_COMPILE)' MORA_PROFILE='$(MORA_PROFILE)' MORA_CAMERA='$(CAMERA)' \
 	  MORA_INCLUDE_DIPLACAM='$(MORA_INCLUDE_DIPLACAM)' MORA_LWIR_SPOTTER_SETTINGS='$(MORA_LWIR_SPOTTER_SETTINGS)' \

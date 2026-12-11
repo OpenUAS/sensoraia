@@ -1,5 +1,4 @@
 /*
-/*
  * Copyright (C) 2010 Antoine Drouin <poinix@gmail.com>
  * Copyright (C) 2026 The Paparazzi Team
  *

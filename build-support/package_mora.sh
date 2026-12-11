@@ -6,6 +6,11 @@ package=$(realpath -m -- "${MORA_PACKAGE_DIR:-$root/.build/mora-package}")
 install_dir=${MORA_INSTALL_DIR:-}
 cross_compile=${CROSS_COMPILE:-aarch64-linux-gnu-}
 profile=${MORA_PROFILE:-default}
+default_include_diplacam=0
+if [[ "$profile" == default || "$profile" == diplacam ]]; then
+  default_include_diplacam=1
+fi
+include_diplacam=${MORA_INCLUDE_DIPLACAM:-$default_include_diplacam}
 camera=${MORA_CAMERA:-}
 if [[ -z "$camera" && -r "$root/camera.conf" ]]; then
   camera=$(awk -F= '/^[[:space:]]*CAMERA[[:space:]]*=/ { gsub(/[[:space:]]/, "", $2); print $2 }' "$root/camera.conf" | tail -n 1)
@@ -22,7 +27,7 @@ case "$profile" in
     case "$camera" in
       spottercam|aicam|lwircam|chdk|earcam|loomcam) ;;
       diplacam)
-        [[ "${MORA_INCLUDE_DIPLACAM:-0}" == 1 ]] || {
+        [[ "$include_diplacam" == 1 ]] || {
           echo 'package_mora.sh: CAMERA=diplacam requires MORA_INCLUDE_DIPLACAM=1' >&2
           exit 2
         }
@@ -35,7 +40,7 @@ case "$profile" in
     service_camera=lwircam
     ;;
   diplacam)
-    [[ "${MORA_INCLUDE_DIPLACAM:-0}" == 1 ]] || {
+    [[ "$include_diplacam" == 1 ]] || {
       echo 'package_mora.sh: Diplacam profile requires MORA_INCLUDE_DIPLACAM=1' >&2
       exit 2
     }
@@ -197,7 +202,7 @@ done
 if [[ -n "$lwir_spotter_settings" ]]; then
   sed -i "s| --lwircam$| --lwircam --lwir-spotter-settings $install_dir/share/spottercam/spottercam_settings.ini|" "$temporary/usher.service"
 fi
-if [[ "${MORA_INCLUDE_DIPLACAM:-0}" == 1 ]]; then
+if [[ "$include_diplacam" == 1 ]]; then
   dipla="$root/.build/diplacam-package-aarch64"
   pushd "$dipla" >/dev/null
   sha256sum --check --status SHA256SUMS

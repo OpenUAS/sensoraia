@@ -9,7 +9,7 @@
 
   <!--=== Waypoints: define all waypoints and geofence corners ===-->
   <waypoints>
-    <waypoint lat="51.990631" lon="4.376796" name="HOME"/>
+    <waypoint name="HOME" x="0.48" y="-0.33" height="1"/>
     <waypoint name="STDBY" x="0.5" y="0.5" height="1"/>
     <waypoint name="CENTRE" x="0" y="0" height="1"/>
     <waypoint name="TD" x="0" y="0" height="0"/>
@@ -115,7 +115,7 @@
       <stay wp="P8"/>
     </block>
 
-    <block name="Follow eight" strip_button="Follow" strip_icon="survey.png" pre_call="state.alt_agl_f = GetPosHeight(); if (And(GpsFixValid(), nav_is_in_flight())) { dc_periodic(); (void)And(dipla_received == 8, And(cam_point_fresh(USHER_CAMERA_DIPLACAM), And(cam_point_valid(USHER_CAMERA_DIPLACAM), And(cam_point_within(USHER_CAMERA_DIPLACAM, WP_CENTRE, 3.0), And(cam_point_to_waypoint(USHER_CAMERA_DIPLACAM, WP_P1 + digital_cam_uart_camera_point[USHER_CAMERA_DIPLACAM - 1].metric % 8), (waypoint_move_xy_i(WP_P1 + digital_cam_uart_camera_point[USHER_CAMERA_DIPLACAM - 1].metric % 8, waypoints[WP_P1 + digital_cam_uart_camera_point[USHER_CAMERA_DIPLACAM - 1].metric % 8].enu_i.x, waypoints[WP_P1 + digital_cam_uart_camera_point[USHER_CAMERA_DIPLACAM - 1].metric % 8].enu_i.y), dipla_updated_at = get_sys_time_float(), true)))))); }" post_call="cam_point_consume(USHER_CAMERA_DIPLACAM)">
+    <block name="Follow eight" pre_call="state.alt_agl_f = GetPosHeight(); if (And(GpsFixValid(), nav_is_in_flight())) { dc_periodic(); (void)And(dipla_received == 8, And(cam_point_fresh(USHER_CAMERA_DIPLACAM), And(cam_point_valid(USHER_CAMERA_DIPLACAM), And(cam_point_within(USHER_CAMERA_DIPLACAM, WP_CENTRE, 3.0), And(cam_point_to_waypoint(USHER_CAMERA_DIPLACAM, WP_P1 + digital_cam_uart_camera_point[USHER_CAMERA_DIPLACAM - 1].metric % 8), (waypoint_move_xy_i(WP_P1 + digital_cam_uart_camera_point[USHER_CAMERA_DIPLACAM - 1].metric % 8, waypoints[WP_P1 + digital_cam_uart_camera_point[USHER_CAMERA_DIPLACAM - 1].metric % 8].enu_i.x, waypoints[WP_P1 + digital_cam_uart_camera_point[USHER_CAMERA_DIPLACAM - 1].metric % 8].enu_i.y), dipla_updated_at = get_sys_time_float(), true)))))); }" post_call="cam_point_consume(USHER_CAMERA_DIPLACAM)">
       <exception cond="!nav_is_in_flight()" deroute="Ground standby"/>
       <exception cond="!GpsFixValid()" deroute="Standby"/>
       <exception cond="!(dipla_received == 8)" deroute="Standby"/>
@@ -161,7 +161,7 @@
       <exception cond="NavBlockTime() @GT 60" deroute="Standby"/>
       <set var="dc_autoshoot" value="DC_AUTOSHOOT_STOP"/>
       <call_once fun="digital_cam_uart_stop(USHER_CAMERA_DIPLACAM)"/>
-      <stay wp="CENTRE" max_speed="0.35" until="NavCheckWaypointTime(WP_CENTRE, 2) @AND GetPosX() * GetPosX() + GetPosY() * GetPosY() @LT 0.0225 @AND GetPosHeight() @GT 0.9 @AND GetPosHeight() @LT 1.1"/>
+      <stay wp="CENTRE" max_speed="0.35" until="NavCheckWaypointTime(WP_CENTRE, 2) @AND (GetPosX() - WaypointX(WP_CENTRE)) * (GetPosX() - WaypointX(WP_CENTRE)) + (GetPosY() - WaypointY(WP_CENTRE)) * (GetPosY() - WaypointY(WP_CENTRE)) @LT 0.0225 @AND GetPosHeight() @GT 0.9 @AND GetPosHeight() @LT 1.1"/>
       <call_once fun="NavSetWaypointHere(WP_P8)"/>
       <deroute block="Start Dipla"/>
     </block>

@@ -102,6 +102,11 @@ struct Configuration {
     double field_rotation_deg = 0;
     double flight_height_m = DIPLA_DEMO_HEIGHT_MM / DIPLA_MM_PER_M;
     double flight_height_tolerance_m = DIPLA_HEIGHT_TOLERANCE_M;
+    std::optional<double> model_height_m;
+
+    double vertical_scale() const noexcept {
+        return model_height_m ? flight_height_m / *model_height_m : field_size_m / DIPLA_FIELD_EXTENT_M;
+    }
 
     /**
      * @brief Parse the bounded worker INI before either thread can use it.
@@ -131,7 +136,7 @@ struct Configuration {
             // that pairing together when extending the configuration grammar.
             const char* const keys[] = {"field", "model", "metadata", "cadence_ms",
                                        "planning_pose_max_age_ms", "field_size_m", "field_rotation_deg",
-                                       "flight_height_m", "flight_height_tolerance_m"};
+                                       "flight_height_m", "flight_height_tolerance_m", "model_height_m"};
             size_t index = 0;
             while (index < std::size(keys) && strcmp(key, keys[index])) ++index;
             if (index == std::size(keys) || (parsed.seen & (1U << index))) return false;
@@ -156,6 +161,12 @@ struct Configuration {
                 case 6: return ini_real(value, &config.field_rotation_deg);
                 case 7: return ini_real(value, &config.flight_height_m);
                 case 8: return ini_real(value, &config.flight_height_tolerance_m);
+                case 9: {
+                    double height = 0;
+                    if (!ini_real(value, &height)) return false;
+                    config.model_height_m = height;
+                    return true;
+                }
                 default: return false;
             }
         };
@@ -173,11 +184,13 @@ struct Configuration {
             field_rotation_deg < -180 || field_rotation_deg > 180 ||
             flight_height_m < DIPLA_FLIGHT_HEIGHT_MIN_MM / DIPLA_MM_PER_M ||
             flight_height_m > DIPLA_FLIGHT_HEIGHT_MAX_MM / DIPLA_MM_PER_M ||
-            flight_height_tolerance_m <= 0 || flight_height_tolerance_m >= flight_height_m)
+            flight_height_tolerance_m <= 0 || flight_height_tolerance_m >= flight_height_m ||
+            (model_height_m && (*model_height_m < DIPLA_MODEL_Z_MIN_M || *model_height_m > DIPLA_MODEL_Z_MAX_M)))
             throw std::runtime_error("Invalid field size, rotation or flight height/tolerance");
-        if (field_size_m != DIPLA_FIELD_EXTENT_M &&
-            ((flight_height_m - flight_height_tolerance_m) * DIPLA_FIELD_EXTENT_M / field_size_m < DIPLA_MODEL_Z_MIN_M ||
-             (flight_height_m + flight_height_tolerance_m) * DIPLA_FIELD_EXTENT_M / field_size_m > DIPLA_MODEL_Z_MAX_M))
+        const double z_scale = vertical_scale();
+        if ((model_height_m || field_size_m != DIPLA_FIELD_EXTENT_M) &&
+            ((flight_height_m - flight_height_tolerance_m) / z_scale < DIPLA_MODEL_Z_MIN_M ||
+             (flight_height_m + flight_height_tolerance_m) / z_scale > DIPLA_MODEL_Z_MAX_M))
             throw std::runtime_error("Rescaled flight height interval must remain within the model's 10..40 m domain");
     }
 };
@@ -188,7 +201,7 @@ struct SurveyFrame {
     double longitude; /**< Actual anchor longitude in degrees. */
     double north_scale = earth_radius_m * radians_per_degree; /**< Metres per latitude degree. */
     double east_scale; /**< Metres per longitude degree at the anchor. */
-    double physical_scale;
+    double physical_scale, vertical_scale;
     double rotation_cosine, rotation_sine;
 
     /** @brief Capture the first admitted position. @param request Validated anchor pose. */
@@ -197,6 +210,7 @@ struct SurveyFrame {
           longitude(request.lon / DIPLA_GEO_UNITS_PER_DEGREE),
                     east_scale(north_scale * std::cos(latitude * radians_per_degree)),
                     physical_scale(config.field_size_m / DIPLA_FIELD_EXTENT_M),
+                    vertical_scale(config.vertical_scale()),
                     rotation_cosine(std::cos(config.field_rotation_deg * radians_per_degree)),
                     rotation_sine(std::sin(config.field_rotation_deg * radians_per_degree)) {}
 
@@ -206,7 +220,7 @@ struct SurveyFrame {
         const double north = (request.lat / DIPLA_GEO_UNITS_PER_DEGREE - latitude) * north_scale;
         return {{field_centre_m + (east * rotation_cosine + north * rotation_sine) / physical_scale,
                  field_centre_m + (-east * rotation_sine + north * rotation_cosine) / physical_scale,
-                 request.agl_q8 / DIPLA_AGL_UNITS_PER_M / physical_scale}};
+                 request.agl_q8 / DIPLA_AGL_UNITS_PER_M / vertical_scale}};
     }
 
     std::array<double, 2> physical_offset(const std::array<double, 3>& point) const {
@@ -392,7 +406,7 @@ void plan(int descriptor, Shared& shared, const Configuration& config, bool cmae
             // Survey::observe. Exhaustion fails explicitly instead of losing updates.
             if (observation_number == UINT32_MAX) throw std::runtime_error("Observation sequence exhausted");
             const double sensor_height = config.field_size_m == DIPLA_FIELD_EXTENT_M &&
-                config.flight_height_m == DIPLA_DEMO_HEIGHT_MM / DIPLA_MM_PER_M
+                config.flight_height_m == DIPLA_DEMO_HEIGHT_MM / DIPLA_MM_PER_M && !config.model_height_m
                 ? DIPLA_DEMO_HEIGHT_MM / DIPLA_MM_PER_M : position[2];
             survey->observe(position[0], position[1], ++observation_number, sensor_height);
             if (request.operation == DIPLA_IPC_CREDIT_SHOT) {
@@ -496,7 +510,8 @@ int serve(int descriptor, const std::string& config_path, const std::string& mod
     comparison.validate();
     Configuration config(config_path, model, metadata);
     if (cmaes && (config.field_size_m != DIPLA_FIELD_EXTENT_M ||
-                  config.flight_height_m != DIPLA_DEMO_HEIGHT_MM / DIPLA_MM_PER_M))
+                  config.flight_height_m != DIPLA_DEMO_HEIGHT_MM / DIPLA_MM_PER_M ||
+                  config.model_height_m.has_value()))
         throw std::runtime_error("Resized or nondefault-height worker profiles require the diffusion planner");
     Shared shared;
     // Start only after config is validated. References remain valid until join;
@@ -571,7 +586,7 @@ int serve(int descriptor, const std::string& config_path, const std::string& mod
         }
         const auto position = frame ? frame->position(request) :
             std::array<double, 3>{{field_centre_m, field_centre_m,
-                                  request.agl_q8 / DIPLA_AGL_UNITS_PER_M * DIPLA_FIELD_EXTENT_M / config.field_size_m}};
+                                  request.agl_q8 / DIPLA_AGL_UNITS_PER_M / config.vertical_scale()}};
         const bool pose_valid = valid_pose(request, position, config) &&
             (frame || (std::abs(request.lat / DIPLA_GEO_UNITS_PER_DEGREE) <= maximum_anchor_latitude_deg &&
                        std::abs(request.lon / DIPLA_GEO_UNITS_PER_DEGREE) <= maximum_anchor_longitude_deg));

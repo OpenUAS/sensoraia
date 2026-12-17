@@ -6,6 +6,7 @@ destination=$(realpath -m -- "${1:-$root/.build/imx500-native-sdk}")
 source_root=${2:-source}
 read -r -a compiler <<< "${CXX:-g++}"
 triplet=$("${compiler[@]}" -dumpmachine)
+compiler_version=$("${compiler[@]}" -dumpfullversion -dumpversion 2>/dev/null || true)
 if [[ "$destination" != "$root/.build/"* ]]; then
   echo 'Native camera SDK destination must remain under USHER .build' >&2
   exit 2
@@ -26,8 +27,12 @@ if [[ -e "$destination" ]]; then
   sha256sum --check --status usher-native-sdk.sha256
   find . -type l -printf '%P %l\n' | sort | cmp -s - usher-native-sdk-links
   popd >/dev/null
-  printf 'Verified existing native camera SDK: %s\n' "$destination"
-  exit 0
+  if [[ "$source_root" != source ]] ||
+      { [[ -f "$destination/usher-native-sdk-compiler" ]] &&
+        [[ "$(<"$destination/usher-native-sdk-compiler")" == "$compiler_version" ]]; }; then
+    printf 'Verified existing native camera SDK: %s\n' "$destination"
+    exit 0
+  fi
 fi
 if [[ "$source_root" == source ]]; then
   static_sdk="$root/.build/loom-static/install"
@@ -94,11 +99,17 @@ for name in libcamera libcamera-base; do
   ln -s "$soname" "$lib/$name.so"
 done
 printf '%s\n' "$triplet" > "$sdk/usher-native-sdk-triplet"
+if [[ "$source_root" == source ]]; then
+  printf '%s\n' "$compiler_version" > "$sdk/usher-native-sdk-compiler"
+fi
 find "$sdk" -type l -printf '%P %l\n' | sort > "$sdk/usher-native-sdk-links"
 pushd "$sdk" >/dev/null
 find . -type f ! -name usher-native-sdk.sha256 -print0 | sort -z | xargs -0 sha256sum > usher-native-sdk.sha256
 sha256sum --check --status usher-native-sdk.sha256
 popd >/dev/null
 mkdir -p "$(dirname -- "$destination")"
+if [[ -e "$destination" ]]; then
+  rm -rf -- "$destination"
+fi
 mv -T -- "$sdk" "$destination"
 printf 'Prepared private native camera SDK: %s\n' "$destination"

@@ -31,8 +31,9 @@ _EAR_ALSA_CFLAGS_NATIVE = $(if $(_EAR_ALSA_CFLAGS_SET),,$(eval _EAR_ALSA_CFLAGS_
 EAR_ALSA_CPPFLAGS = $(if $(OUTPUT_SUFFIX),-isystem '$(ARM64_SYSROOT)/usr/include',$(_EAR_ALSA_CFLAGS_NATIVE))
 EAR_ALSA_LDLIBS = $(if $(_EAR_ALSA_LIBS_SET$(OUTPUT_SUFFIX)),,$(eval _EAR_ALSA_LIBS_VAL$(OUTPUT_SUFFIX) := $$(shell $$(EAR_PKG_ENV) $$(EAR_PKG_CONFIG) --libs alsa 2>/dev/null))$(eval _EAR_ALSA_LIBS_SET$(OUTPUT_SUFFIX) := 1))$(_EAR_ALSA_LIBS_VAL$(OUTPUT_SUFFIX))
 EAR_SYSROOT_FLAGS = $(if $(OUTPUT_SUFFIX),--sysroot='$(ARM64_SYSROOT)')
+EAR_SYSROOT_CFLAGS = $(if $(OUTPUT_SUFFIX),--sysroot='$(ARM64_SYSROOT)'$(if $(wildcard $(ARM64_SYSROOT)/usr/include/stdio.h), -isystem '$(ARM64_SYSROOT)/usr/include/$(IMX500_TRIPLET)' -isystem '$(ARM64_SYSROOT)/usr/include'))
 EAR_CPPFLAGS = $(EAR_ALSA_CPPFLAGS) -D_POSIX_C_SOURCE=200809L -DEARCAM_GIT_SHA='"$(USHER_GIT_SHA)"' -include '$(EARCAM_VERSION_HEADER)'
-EAR_CFLAGS = $(OPTFLAGS) $(TARGET_ARCH_FLAGS) $(EAR_SYSROOT_FLAGS) -g0 -std=c11 -Wall -Wextra -Wpedantic -Werror
+EAR_CFLAGS = $(OPTFLAGS) $(TARGET_ARCH_FLAGS) $(EAR_SYSROOT_CFLAGS) -g0 -std=c11 -Wall -Wextra -Wpedantic -Werror
 EAR_LDFLAGS = $(filter-out -static,$(LDFLAGS)) $(EAR_SYSROOT_FLAGS)
 EAR_LDLIBS = $(EAR_ALSA_LDLIBS) -lm -pthread -ldl
 
@@ -75,7 +76,7 @@ $(EAR_BUILD)/%.o: modules/ear_cam/%.c modules/ear_cam/ear_inference.h modules/ea
 	$(CC) $(EAR_CPPFLAGS) $(EAR_CFLAGS) $(DEPFLAGS) -MF $@.d -c $< -o $@
 
 $(EAR_CONFIG_STAMP): FORCE
-	$(call sensoraia-write-stamp,OUTPUT_SUFFIX CC OPTFLAGS EAR_CPPFLAGS EAR_CFLAGS EAR_LDFLAGS EAR_LDLIBS)
+	$(call sensoraia-write-stamp,OUTPUT_SUFFIX CC _SENSORAIA_CC_VER OPTFLAGS EAR_CPPFLAGS EAR_CFLAGS EAR_LDFLAGS EAR_LDLIBS)
 
 earcam-configure-pcm2902:
 	amixer -c Device set 'Auto Gain Control' off
@@ -102,7 +103,7 @@ endif
 aicam-arm64:
 	$(MAKE) aicam OUTPUT_SUFFIX=-arm64 BUILD_DIR=.build/arm64 \
 	  IMX500_SYSROOT='$(IMX500_ARM64_SYSROOT)' \
-	  CXX='$(CROSS_COMPILE)g++' \
+	  CC='$(ARM64_CC)' CXX='$(ARM64_CXX)' \
 	  OPTFLAGS='$(OPTFLAGS) -g0'
 
 aicam-clean:
@@ -119,7 +120,7 @@ spottercam: imx500-deps $(SPOTTERCAM_OUTPUT)
 spottercam-arm64:
 	$(MAKE) spottercam OUTPUT_SUFFIX=-arm64 BUILD_DIR=.build/arm64 \
 	  IMX500_SYSROOT='$(IMX500_ARM64_SYSROOT)' \
-	  CXX='$(CROSS_COMPILE)g++' \
+	  CC='$(ARM64_CC)' CXX='$(ARM64_CXX)' \
 	  OPTFLAGS='$(OPTFLAGS) -g0'
 
 spottercam-clean:
@@ -149,10 +150,10 @@ $(IMX500_BUILD_DIR):
 _IMX500_NATIVE_SDK_SHA = $(if $(_IMX500_NSDK_SHA_SET),,$(eval _IMX500_NSDK_SHA_VAL := $$(shell sha256sum '$$(IMX500_NATIVE_SDK)/usher-native-sdk.sha256' 2>/dev/null))$(eval _IMX500_NSDK_SHA_SET := 1))$(_IMX500_NSDK_SHA_VAL)
 
 $(IMX500_BUILD_DIR)/config.stamp: FORCE | $(IMX500_BUILD_DIR)
-	$(call sensoraia-write-stamp,CC CXX CAMERA_CAPTURE IMX500_CPPFLAGS IMX500_CXXFLAGS IMX500_LDFLAGS IMX500_LIBS LOOMCAM_CPPFLAGS LOOMCAM_LDFLAGS LOOMCAM_LIBS _IMX500_NATIVE_SDK_SHA)
+	$(call sensoraia-write-stamp,CC CXX _SENSORAIA_CC_VER _SENSORAIA_CXX_VER CAMERA_CAPTURE IMX500_CPPFLAGS IMX500_SYSROOT_CFLAGS IMX500_CXXFLAGS IMX500_LDFLAGS IMX500_LIBS LOOMCAM_CPPFLAGS LOOMCAM_LDFLAGS LOOMCAM_LIBS _IMX500_NATIVE_SDK_SHA)
 
 $(IMX500_BUILD_DIR)/usher_frame_timing.o: src/usher_frame_timing.c src/usher_frame_timing.h src/boot_id.h src/sensor_capture.h src/exifite.h $(IMX500_BUILD_DIR)/config.stamp
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(if $(IMX500_SYSROOT),--sysroot='$(IMX500_SYSROOT)') $(DEPFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(IMX500_SYSROOT_CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 $(IMX500_BUILD_DIR)/imx500_camera.o: src/imx500_camera.cpp src/imx500_camera.hpp src/usher_frame_timing.h src/sensor_capture.h src/exifite.h $(IMX500_BUILD_DIR)/config.stamp | imx500-deps
 	$(CXX) $(IMX500_CPPFLAGS) $(IMX500_CXXFLAGS) $(DEPFLAGS) -c $< -o $@
@@ -174,8 +175,8 @@ $(AICAM_OUTPUT): $(IMX500_BUILD_DIR)/aicam.o $(IMX500_CAMERA_OBJECT) $(IMX500_FR
 	$(STRIP) $(STRIPFLAGS) $@
 endif
 
-$(IMX500_BUILD_DIR)/spotter_targets.o: modules/spotter_cam/spotter_targets.c modules/spotter_cam/spotter_targets.h | $(IMX500_BUILD_DIR)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c11 $(DEPFLAGS) -c $< -o $@
+$(IMX500_BUILD_DIR)/spotter_targets.o: modules/spotter_cam/spotter_targets.c modules/spotter_cam/spotter_targets.h $(IMX500_BUILD_DIR)/config.stamp | $(IMX500_BUILD_DIR)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(IMX500_SYSROOT_CFLAGS) -std=c11 $(DEPFLAGS) -c $< -o $@
 
 ifeq ($(VERSION_BUMP),1)
 $(SPOTTERCAM_OUTPUT): modules/spotter_cam/spotter_cam.cpp modules/spotter_cam/spotter_targets.h $(IMX500_BUILD_DIR)/spotter_targets.o $(BUILD_DIR)/project/camera_profile.o $(BUILD_DIR)/project/coverage_scheduler.o build-support/make/camera-modules.mk src/version.h src/usher_frame_timing.h $(IMX500_CAMERA_OBJECT) $(IMX500_INFERENCE_CAPTURE_OBJECT) $(IMX500_FRAME_TIMING_OBJECT) $(EXIF_OBJECTS) $(INFERENCE_IMAGE_OBJECTS) $(LIBJPEG_OBJECTS) $(IMX500_BUILD_DIR)/config.stamp $(VERSION_TOOL) FORCE | $(if $(filter 1,$(CAMERA_CAPTURE)),imx500-deps) $(BIN_DIR) $(ONNXRUNTIME_BIN_LIBRARIES)
@@ -201,7 +202,7 @@ ifeq ($(OUTPUT_SUFFIX),)
 loomcam-arm64:
 	$(MAKE) loomcam OUTPUT_SUFFIX=-arm64 BUILD_DIR=.build/arm64 \
 	  IMX500_SYSROOT='$(IMX500_ARM64_SYSROOT)' \
-	  CC='$(CROSS_COMPILE)gcc' CXX='$(CROSS_COMPILE)g++' OPTFLAGS='$(OPTFLAGS) -g0'
+	  CC='$(ARM64_CC)' CXX='$(ARM64_CXX)' OPTFLAGS='$(OPTFLAGS) -g0'
 endif
 
 loomcam-clean:
@@ -211,17 +212,17 @@ $(eval $(call sensoraia-module-verify-rules,loomcam,bin/loomcam,bin/loomcam-arm6
 
 $(LOOMCAM_PHOTO_OBJECT): modules/loom_cam/loomcam.c modules/loom_cam/loom_return.h modules/loom_cam/loom_features.h src/camera_backend.h src/usher_protocol.h src/inference_settings.h src/inference_model.h src/exifite.h $(IMX500_BUILD_DIR)/config.stamp
 	$(CC) -I$(CURDIR)/src -D_POSIX_C_SOURCE=200809L -DLOOMCAM_EMBEDDED -std=c11 -Wall -Wextra -Werror -Wpedantic $(OPTFLAGS) $(TARGET_ARCH_FLAGS) -g0 \
-	  $(if $(IMX500_SYSROOT),--sysroot='$(IMX500_SYSROOT)') $(DEPFLAGS) -c $< -o $@
+	  $(IMX500_SYSROOT_CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 $(LOOM_FEATURE_OBJECT): modules/loom_cam/loom_features.c modules/loom_cam/loom_features.h src/imx500_tensor.h $(IMX500_BUILD_DIR)/config.stamp
 	$(CC) -I$(CURDIR)/src -D_POSIX_C_SOURCE=200809L -std=c11 -Wall -Wextra -Werror -Wpedantic $(OPTFLAGS) $(TARGET_ARCH_FLAGS) -g0 \
-	  $(if $(IMX500_SYSROOT),--sysroot='$(IMX500_SYSROOT)') $(DEPFLAGS) -c $< -o $@
+	  $(IMX500_SYSROOT_CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 $(LOOM_ONNX_FEATURE_OBJECT): modules/loom_cam/loom_onnx_features.c modules/loom_cam/loom_features.h src/inference_model.h $(IMX500_BUILD_DIR)/config.stamp
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(TARGET_ARCH_FLAGS) $(if $(IMX500_SYSROOT),--sysroot='$(IMX500_SYSROOT)') -Isrc $(DEPFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(TARGET_ARCH_FLAGS) $(IMX500_SYSROOT_CFLAGS) -Isrc $(DEPFLAGS) -c $< -o $@
 
 $(LOOM_RETURN_OBJECT): modules/loom_cam/loom_return.c modules/loom_cam/loom_return.h src/bounded_ini.h $(IMX500_BUILD_DIR)/config.stamp build-support/make/camera-modules.mk
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(TARGET_ARCH_FLAGS) $(if $(IMX500_SYSROOT),--sysroot='$(IMX500_SYSROOT)') -std=c11 $(DEPFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(TARGET_ARCH_FLAGS) $(IMX500_SYSROOT_CFLAGS) -std=c11 $(DEPFLAGS) -c $< -o $@
 
 $(LOOM_IMX500_CAMERA_OBJECT): src/imx500_camera.cpp src/imx500_camera.hpp src/usher_frame_timing.h $(LOOM_STATIC_SDK)/loom-static.sha256 $(IMX500_BUILD_DIR)/config.stamp
 	$(CXX) $(LOOMCAM_CPPFLAGS) $(IMX500_CXXFLAGS) -Isrc $(DEPFLAGS) -c $< -o $@

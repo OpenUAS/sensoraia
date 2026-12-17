@@ -55,8 +55,10 @@ case "$selected_camera" in
   loomcam)
     exec stdbuf -oL -eL "$SCRIPT_DIR/usher" --local --debug --test --loomcam ;;
   diplacam)
+    exec stdbuf -oL -eL "$SCRIPT_DIR/usher" --local --debug --diplacam-config "$SCRIPT_DIR/modules/dipla_cam/diplacam-cyberzoo.ini" ;;
+  diplacam-outdoor)
     exec stdbuf -oL -eL "$SCRIPT_DIR/usher" --local --debug --diplacam-config "$SCRIPT_DIR/modules/dipla_cam/diplacam-nps.ini" ;;
   *)
-    echo "run_local_demo.sh: unknown CAMERA '$selected_camera' (expected spottercam, aicam, lwircam, chdk, earcam, loomcam, or diplacam)" >&2
+    echo "run_local_demo.sh: unknown CAMERA '$selected_camera' (expected spottercam, aicam, lwircam, chdk, earcam, loomcam, diplacam, or diplacam-outdoor)" >&2
     exit 2 ;;
 esac

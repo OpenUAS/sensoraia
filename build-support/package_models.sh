@@ -221,7 +221,7 @@ if [[ -n "$worker_config" ]]; then
     [[ -v 'fields[field]' ]] || fail 'Diplacam worker configuration requires field'
     for key in "${field_names[@]}"; do
       case "$key" in
-        field|cadence_ms|planning_pose_max_age_ms|field_size_m|field_rotation_deg|flight_height_m|flight_height_tolerance_m) ;;
+        field|cadence_ms|planning_pose_max_age_ms|field_size_m|field_rotation_deg|flight_height_m|flight_height_tolerance_m|model_height_m) ;;
         *) fail "Unsupported packaged worker setting: $key; select models through application settings" ;;
       esac
     done

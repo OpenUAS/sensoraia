@@ -147,7 +147,8 @@ row below that matches the camera you want to simulate:
 | **EARcam** (acoustic beacon search) | `Easystar_3_EARCAM` | **Sensoraia EARcam NPS** | `sensoraia_ear_cam_demo.xml` |
 | **LOOMcam** (visual outbound/return) | `Easystar_3_LOOMCAM` | **Sensoraia LOOMcam NPS** | `sensoraia_loom_cam_demo.xml` |
 | **MIMIC + PANGEA** (cached map to orthomap) | `Easystar_3_MIMIC` | **Sensoraia MIMIC PANGEA NPS** | `sensoraia_mimic_pangea_demo.xml` |
-| **Diplacam** (rotorcraft 8-point planner) | `Bebop_DIPLACAM` | **Sensoraia Diplacam NPS** | `sensoraia_dipla_cam_demo.xml` |
+| **Diplacam** (rotorcraft 8-point planner, Cyberzoo default) | `Bebop_DIPLACAM` | **Sensoraia Diplacam NPS** | `sensoraia_dipla_cam_cyberzoo_demo.xml` |
+| **Diplacam Outdoor** (rotorcraft 8-point planner, 100 m field) | `Bebop_DIPLACAM` | **Sensoraia Diplacam Outdoor NPS** | `sensoraia_dipla_cam_demo.xml` |
 
 Hardware sessions live in the same panel:
 - **Sensoraia MORA desk NPS** / **Sensoraia Diplacam MORA desk NPS** — run
@@ -203,9 +204,11 @@ Hardware sessions live in the same panel:
         also click **`Standby`** or **`Land`** at any time.)
    - **Rotorcraft Diplacam demo (`Bebop_DIPLACAM`):**
      1. Wait for **`Ground standby`**, make sure **`NAV`** mode is active, and
-        click **`Takeoff`** to hover at 2 m in **`Standby`**.
+        click **`Takeoff`** to hover at 1 m (Cyberzoo default; 2 m in outdoor
+        mode) in **`Standby`**.
      2. Click **`Dipla`**: the quadcopter hovers at `CENTRE`, anchors the field,
-        receives eight native waypoints (`P1..P8`), and flies **`Follow eight`**.
+        receives eight native waypoints (`P1..P8`), and flies **`Follow eight`**
+        from `P1` through `P8`.
      3. Click **`Return`** to fly back to `HOME`, then click **`Land Here`** and
         wait until it descends into **`Ground standby`** with motors off.
 

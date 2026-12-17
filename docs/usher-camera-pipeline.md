@@ -85,10 +85,26 @@ camera imagery instead of a fixed test picture.
 
 ## Deploy To MORA
 
-Complete the [installation and activation steps](README.md#deploy-to-mora),
-then check the selected sensors on the bench. A running service means the
-program started; it does not establish that a camera is focused, a microphone
-gain is suitable or a geographic estimate is accurate.
+Deploy from the Sensoraia root on your PC (`MORA_SSH_TARGET` defaults to
+`air@theatre.local` and `MORA_INSTALL_DIR` defaults to `/home/air/sensoraia`):
+
+```sh
+# Full suite (installs all camera workers; starts CAMERA from camera.conf or CAMERA=...)
+make mora-deploy MORA_SSH_TARGET=air@theatre.local MORA_INSTALL_DIR=/home/air/sensoraia
+
+# Fast Diplacam-only or LWIR-only redeploy (~4x smaller Wi-Fi upload)
+make mora-deploy MORA_PROFILE=diplacam MORA_SSH_TARGET=air@theatre.local
+make mora-deploy MORA_PROFILE=lwircam  MORA_SSH_TARGET=air@theatre.local
+```
+
+`make mora-deploy` cross-builds any changed ARM64 sources on the PC, verifies
+`SHA256SUMS`, uploads into `/home/air/sensoraia/.deploy.XXXXXXXX` over `rsync`,
+runs `ldd` and model/worker preflight checks on MORA before stopping
+`usher.service`, backs up the previous installation into `$stage/backup`, and
+automatically rolls back if systemd activation fails. See the full
+[installation and activation walkthrough](README.md#deploy-to-mora). A running
+service means the program started; still verify your sensor on the bench before
+flight.
 
 ### When Sudo Requires Your Password
 

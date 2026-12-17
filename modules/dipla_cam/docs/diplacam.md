@@ -240,14 +240,16 @@ explicit frame settings below; the original defaults remain unchanged.
 
 ### Cyberzoo And OptiTrack
 
-Select `sensoraia_dipla_cam_cyberzoo_demo.xml` instead of the original
-`sensoraia_dipla_cam_demo.xml`. It retains the same START, load-eight,
-follow-eight, STOP, return and landing sequence, with the supplied Cyberzoo
-corners and a centre at local east/north `(0,0)`. It commands **1 m height**,
-limits survey speed to **0.35 m/s**, and requires **20 cm** horizontal arrival
-at each P1..P8. These explicit arrival checks do not inherit an airframe's
-larger outdoor waypoint radius. Survey entry requires a **15 cm** centre
-check and height between 0.9 and 1.1 m before the first anchor is captured.
+`Bebop_DIPLACAM` in `sensoraia_demo_conf.xml` defaults to
+`sensoraia_dipla_cam_cyberzoo_demo.xml` (with `sensoraia_dipla_cam_demo.xml`
+available for the 100 m outdoor simulation). It retains the same START,
+load-eight, follow-eight, STOP, return and landing sequence, with the supplied
+Cyberzoo corners and a centre at local east/north `(0,0)`. It commands **1 m
+height**, limits survey speed to **0.35 m/s**, and requires **20 cm**
+horizontal arrival at each P1..P8. These explicit arrival checks do not inherit
+an airframe's larger outdoor waypoint radius. Survey entry requires a **15 cm**
+centre check and height between 0.9 and 1.1 m before the first anchor is
+captured.
 
 Use the supplied worker profile `modules/dipla_cam/diplacam-cyberzoo.ini`:
 
@@ -269,108 +271,95 @@ The 125-degree orientation follows the supplied room edges. The complete
 polygon before anchor or tracking error. The model's existing two-cell margin
 adds a further 0.16 m inset along each square edge.
 
-All three measured coordinates use the **same scale**: physical metres are
-multiplied by `100 / field_size_m` before planning. Thus 4 m maps to the
-unchanged 100-unit field, and a real 1 m AGL maps to 25 model units. Position,
-sensor footprint, CSV field and GP length scales remain geometrically
+By default, all three measured coordinates use the **same scale**: physical
+metres are multiplied by `100 / field_size_m` before planning. Thus 4 m maps to
+the unchanged 100-unit field, and a real 1 m AGL maps to 25 model units.
+Position, sensor footprint, CSV field and GP length scales remain geometrically
 consistent; stretching X and Y independently or rescaling only output points
-would not preserve them. Predicted model Z is still discarded. Returned XY
+would not preserve them. When a physical room height (for example up to ~3 m
+AGL in Cyberzoo) needs a different vertical ratio to stay within the model's
+10..40 m training domain, set optional `model_height_m=25` (`10..40`) in the
+worker INI so `flight_height_m` maps directly to `model_height_m` while XY
+keeps `100 / field_size_m`. Predicted model Z is still discarded. Returned XY
 points are rotated and scaled back into physical metres, while the aircraft
-continues to command 1 m. Field-value noise variance is not a distance and is
-not rescaled. The graph, normalization constants and twenty DDIM steps are
-unchanged; no retraining is implied.
+continues to command `flight_height_m`. Field-value noise variance is not a
+distance and is not rescaled.
 
 `flight_height_m` defaults to 2 m and accepts 0.2..40 m.
 `flight_height_tolerance_m` defaults to 0.75 m and must be positive and less
-than the selected height. A resized survey is rejected unless its entire
-accepted height interval maps inside the model's 10..40 altitude domain.
-The profile above maps 0.85..1.15 physical metres to 21.25..28.75 model units.
-Its 3000 ms planning-pose admission setting accommodates the initial MORA GP
-update while the aircraft holds CENTRE. The existing point freshness and
-flight-plan loading limits remain unchanged. Reading retained route points is
-independent of processing a pending sensor observation, so expensive GP work
-does not serialize delivery of P1..P8. Point-only reads do not create additional
-sensor observations; every admitted observation is processed once.
-Resized profiles use the diffusion planner; the optional fixed-height CMA-ES
-comparison rejects them explicitly. The original outdoor profile retains its
-original fixed 2 m synthetic footprint, while resized profiles use the measured,
-uniformly scaled AGL for both their sensor footprint and neural conditioning.
-
-For a PC-only native session, build `make usher diplacam` from the Sensoraia
-root. The launcher selects `diplacam-cyberzoo.ini` automatically when the saved
-aircraft configuration selects the Cyberzoo plan. The original plan selects
-`diplacam-nps.ini`. No worker-profile environment setting is needed.
-
-Start Center from the Paparazzi directory. The explicit empty UART override
-below keeps this test entirely on the PC even with a MORA cable connected.
-Clear an old experiment override so automatic profile selection can work:
-
-```sh
-unset DIPLACAM_CONFIG
-cd "$HOME/paparazzi"
-MORA_UART_DEVICE="" ./paparazzi
-```
+than the selected height. A resized or `model_height_m` survey is rejected
+unless its entire accepted height interval maps inside the model's 10..40
+altitude domain. The profile above maps 0.85..1.15 physical metres to
+21.25..28.75 model units. Its 3000 ms planning-pose admission setting
+accommodates the initial MORA GP update while the aircraft holds CENTRE. The
+existing point freshness and flight-plan loading limits remain unchanged.
+Reading retained route points is independent of processing a pending sensor
+observation, so expensive GP work does not serialize delivery of P1..P8.
+Point-only reads do not create additional sensor observations; every admitted
+observation is processed once. Resized profiles use the neural planner; the
+optional fixed-height CMA-ES comparison rejects them explicitly.
 
 #### Manual Cyberzoo NPS Flight
 
-1. Stop the old session programs. In Center select **Bebop_DIPLACAM**
-   (`airframes/SENSORAIA/sensoraia_parrot_bebop.xml`) and choose
-   `flight_plans/SENSORAIA/sensoraia_dipla_cam_cyberzoo_demo.xml` as the flight
-   plan. Save the configuration and confirm the Flight Plan field contains
-   **cyberzoo** before building. If the XML was edited outside Center, reload
-   the configuration first so a cached selection cannot overwrite that edit.
-2. Select target **nps**, build it, then use session **Sensoraia Diplacam NPS**
-   in `userconf/SENSORAIA/sensoraia_demo_control_panel.xml`. Do not select
-   either MORA session for this PC-only test. If Center was open while its panel
-   changed, switch to another control panel and back to **Sensoraia** to reload
-   the program arguments.
-3. Start the session's five programs: **Sensoraia USHER**,
-   **Sensoraia NPS**, **Data Link**, **Server**, and **GCS Classic**.
-   The USHER console must print `worker profile:` followed by
-   `diplacam-cyberzoo.ini`. The simulator console must report PC execution.
-   An already running USHER does not reload its profile when the flight plan
-   changes; restart that program as well as NPS.
-4. In the GCS select mode **Nav**. Wait for a valid position and
-   **Ground standby** after **Wait GPS** and **Geo init**. NPS supplies this
-   position; physical OptiTrack hardware is not needed for this simulation.
+1. Build `make usher diplacam` from the Sensoraia root and run `./kickstart.sh`
+   (or `./kickstart.sh --refresh` to update an older copied configuration).
+2. Start Paparazzi Center (`cd ~/paparazzi && ./paparazzi`), select
+   **Bebop_DIPLACAM** (`airframes/SENSORAIA/sensoraia_parrot_bebop.xml`,
+   default flight plan `flight_plans/SENSORAIA/sensoraia_dipla_cam_cyberzoo_demo.xml`),
+   select target **nps**, and click **Build**.
+3. Open the **Session** tab, select control panel
+   `userconf/SENSORAIA/sensoraia_demo_control_panel.xml` and session
+   **Sensoraia Diplacam NPS**, then click **Execute**. All five native programs
+   (`Simulator`, `Data Link`, `Server`, `PprzGCS`, and `USHER` with
+   `--diplacam-config modules/dipla_cam/diplacam-cyberzoo.ini`) start directly.
+4. In **PprzGCS** confirm mode **NAV** and wait for **Ground standby** after
+   **Wait GPS** and **Geo init**. NPS supplies this position; physical OptiTrack
+   hardware is not needed for this simulation.
 5. Press **Takeoff**. This starts the motors and climbs while holding the
-   takeoff position. Wait for **Standby** at approximately **1 m**. Do not
-   manually start **Start Dipla**, **Load eight**, or **Follow**.
+   takeoff position. Wait for **Standby** at approximately **1 m**.
 6. Press **Dipla** once. The aircraft moves to **CENTRE**, settles within
    **15 cm** at **0.9..1.1 m**, then passes through **Start Dipla** and
    **Load eight**. Once all eight points are accepted it enters **Follow eight**
    automatically. These short transition blocks can be missed in telemetry.
 7. Check that P1..P8 lie in the small rotated survey square and that the
-   aircraft follows them at **1 m**. A route is retained while its eight points
-   are followed; a new batch is requested after that route completes. USHER
-   prints one `anchor_lat_e7` for the survey and successive `diplacam chunk=`
-   records. No JPEG files or yellow `DC_SHOT` markers are expected: this is a
-   file-backed sensor experiment, and its shot-report mask is 239.
-8. Press **Return**, wait until the aircraft is back at HOME, then press
-   **Land Here**. Completion is **Ground standby** with the motors off, not
-   merely entry into a landing block.
+   aircraft visits P1 through P8 in order at **1 m**. A route is retained while
+   its eight points are followed; a new batch is requested after that route
+   completes. USHER prints one `anchor_lat_e7` for the survey and successive
+   `diplacam chunk=` records. No JPEG files or yellow `DC_SHOT` markers are
+   expected: this is a file-backed sensor experiment, and its shot-report mask
+   is 239.
+8. Press **Return**, wait until the aircraft is back at HOME at **1 m**, then
+   press **Land Here**. Completion is **Ground standby** with the motors off,
+   not merely entry into a landing block.
 
-If the aircraft takes off to **2 m**, the outdoor plan was built. If the USHER
-console names **diplacam-nps.ini** while the aircraft holds **1 m**, the peer
-and flight plan do not match. Stop both, save the Cyberzoo selection, clear any
-`DIPLACAM_CONFIG` override, and restart the session. If **Load eight** returns
-to **Standby**, inspect the USHER console for worker/configuration errors;
-pressing **Follow** does not bypass the missing-route checks.
+To fly the 100 m outdoor 2 m mission instead, select
+`flight_plans/SENSORAIA/sensoraia_dipla_cam_demo.xml` on **Bebop_DIPLACAM**,
+rebuild target **nps**, and execute session **Sensoraia Diplacam Outdoor NPS**
+(which passes `--diplacam-config modules/dipla_cam/diplacam-nps.ini` to
+`USHER`). An already running USHER does not reload its profile when the flight
+plan changes; stop and restart the session whenever switching between the
+Cyberzoo and outdoor plans.
 
-On MORA, select the indoor worker profile through USHER's `--diplacam-config`
-argument instead of the outdoor profile. Automatic PC-launcher selection does
-not reconfigure an already running service on MORA.
-The normal deployment can package this profile directly:
+On MORA, `DIPLA_WORKER_CONFIG` selects which worker profile is packaged as
+`/home/air/sensoraia/share/diplacam/example.ini`, and defaults to
+`modules/dipla_cam/diplacam-cyberzoo.ini`:
 
 ```sh
+# Deploy Cyberzoo profile (default)
+make mora-deploy MORA_PROFILE=diplacam MORA_SSH_TARGET=air@theatre.local
+
+# Or deploy the 100 m outdoor profile explicitly
 make mora-deploy MORA_PROFILE=diplacam \
-   DIPLA_WORKER_CONFIG="$PWD/modules/dipla_cam/diplacam-cyberzoo.ini"
+   DIPLA_WORKER_CONFIG="$PWD/modules/dipla_cam/diplacam-example.ini" \
+   MORA_SSH_TARGET=air@theatre.local
 ```
 
 The package keeps the selected geometry and timing settings, replaces `field`
-with `share/diplacam/field.csv`, and includes the selected field data. Omit
-`DIPLA_WORKER_CONFIG` to package the original outdoor profile. Model and
-conditioning-cache selection remain separate application settings.
+with `share/diplacam/field.csv`, and also installs both
+`share/diplacam/diplacam-cyberzoo.ini` and
+`share/diplacam/diplacam-outdoor.ini` on MORA for reference. Model and
+conditioning-cache selection remain separate application settings in
+`diplacam_settings.ini`.
 
 For physical Cyberzoo use, the aircraft's OptiTrack input must feed its normal
 position/INS and GPS-validity interface with the same geographic origin and
@@ -406,29 +395,28 @@ previous `conf.xml` and `control_panel.xml` links under
 1. Start Paparazzi Center (`cd ~/paparazzi && ./paparazzi`), select
    **Bebop_DIPLACAM** and target **nps**, then click **Build**.
 2. Select control panel `userconf/SENSORAIA/sensoraia_demo_control_panel.xml`
-   and session **Sensoraia Diplacam NPS**, then click **Execute**.
-3. In GCS wait for valid telemetry and **Ground standby**. Select **NAV** mode
-   before pressing **Takeoff**.
-4. When the aircraft settles at 2 m in **Standby**, press **Dipla**
-   (the **Begin survey** block). It approaches **CENTRE**, dwells there,
-   seeds the initial P8 hold at the current position, and enters **Start Dipla**.
+   and session **Sensoraia Diplacam NPS** (or **Sensoraia Diplacam Outdoor NPS**
+   if you switched the flight plan to `sensoraia_dipla_cam_demo.xml`), then
+   click **Execute**.
+3. In **PprzGCS** wait for valid telemetry and **Ground standby**. Confirm
+   **NAV** mode before pressing **Takeoff**.
+4. When the aircraft settles in **Standby** (1 m in Cyberzoo, 2 m outdoors),
+   press **Dipla** (the **Begin survey** block). It approaches **CENTRE**,
+   dwells there, seeds the initial P8 hold at the current position, and enters
+   **Start Dipla**.
 5. The first admitted shot anchors the field. The mission fills P1..P8 from
-   native cam-point replies and enters
-   **Follow eight** automatically. P1..P8 stay fixed while that route is flown.
-   On completing the path, the mission requests and loads the next route.
+   native cam-point replies and enters **Follow eight** automatically. P1..P8
+   stay fixed while that route is flown. On completing the path, the mission
+   requests and loads the next route.
 6. Press **Return**, wait until the aircraft is back at HOME, then press
    **Land Here**. Wait for **Ground standby** and motors off before stopping
    the session programs.
 
-With no cable, the session starts exactly one local USHER, which starts its
-native Diplacam worker on demand. With a cable, the same session skips the PC
-peer and uses MORA. The NPS console prints **execution: PC** or
-**execution: MORA**, followed by the selected UART device. The launcher
-refreshes the selected NPS transport build before starting, including when
-the cable choice changed since Center's Build action.
-There is no separate waypoint adapter. The simulator runs at real time because
-freshness checks use elapsed wall-clock time. The flight plan holds at the
-configured HOLD point if initial loading times out or updates stop.
+The session starts native `Simulator`, `Data Link`, `Server`, `PprzGCS` and
+local `USHER` directly, with no wrapper scripts or separate waypoint adapter.
+The simulator runs at real time because freshness checks use elapsed wall-clock
+time. The flight plan returns to Standby if initial loading times out or
+updates stop.
 
 ## Deploy Diplacam To MORA
 
@@ -436,47 +424,57 @@ Prepare the board once using [Install and get started](../../../docs/README.md#p
 The ready-made release targets 64-bit Trixie on the Pi Zero 2 W reference
 board. The examples below use `air@theatre.local` and `/home/air/sensoraia`.
 
-From the Sensoraia root on your PC:
+From the Sensoraia root on your PC, choose either the **fast Diplacam-only
+profile** (best when iterating on Diplacam code, worker settings, or ONNX
+models) or the **full-suite deployment**:
 
 ```sh
-make -j32 mora-deploy MORA_PROFILE=diplacam MORA_SSH_TARGET=air@theatre.local
+# Option A: Fast Diplacam-only package & deploy (~26 MB upload)
+make mora-deploy MORA_PROFILE=diplacam MORA_SSH_TARGET=air@theatre.local
+
+# Option B: Full Sensoraia suite starting Diplacam (via CAMERA = diplacam in camera.conf)
+make mora-deploy CAMERA=diplacam MORA_SSH_TARGET=air@theatre.local
 ```
 
-This builds the ARM64 applications on the PC, packages Diplacam with its
-matching ONNX Runtime, model, settings and field CSV, uploads the release,
-and starts USHER on MORA. Repeat the same command for an update. No compiler
-or Python planner is installed on the board. To prepare the release without
-contacting MORA, use `make -j32 mora-package MORA_PROFILE=diplacam` instead.
+This cross-builds the ARM64 applications on the PC, packages Diplacam with its
+matching ONNX Runtime, models, settings, worker profile and field CSV, stages
+the release into `/home/air/sensoraia/.deploy.XXXXXXXX` over `rsync`, runs an
+on-board ONNX inference preflight check before stopping the existing service,
+backs up the prior release, and restarts `usher.service` (rolling back
+automatically if activation fails). Repeat the same command after any code,
+INI, or model change. No compiler or Python planner is installed on the board.
+To prepare and verify the release offline without contacting MORA, run
+`make mora-package MORA_PROFILE=diplacam` (or `make mora-package`).
 
-Every Diplacam package includes the complete `modules/dipla_cam/models/`
-directory, including additional models, metadata and data files, under
-`share/diplacam/models/` on MORA. Redeployment refreshes these files even when
-they are not the selected model. Copying another model does not select it or
-establish that it is compatible with the current planner; the application
-settings still choose the active graph, descriptor and metadata.
-The default full-suite `make mora-deploy` includes Diplacam and these assets
-automatically while starting Spottercam by default; `MORA_PROFILE=diplacam`
-starts USHER with the packaged Diplacam worker configuration.
-The dedicated `MORA_PROFILE=lwircam` remains an LWIR-only package and service.
+### Worker Profile And Model Selection On MORA
+
+- **Active worker profile (`DIPLA_WORKER_CONFIG`):** Installed at
+  `/home/air/sensoraia/share/diplacam/example.ini` with `field=share/diplacam/field.csv`.
+  By default, `DIPLA_WORKER_CONFIG` packages
+  `modules/dipla_cam/diplacam-cyberzoo.ini` (`field_size_m=4`,
+  `field_rotation_deg=125`, `flight_height_m=1`, `cadence_ms=100`,
+  `planning_pose_max_age_ms=3000`). Both `diplacam-cyberzoo.ini` and
+  `diplacam-outdoor.ini` are also installed in `/home/air/sensoraia/share/diplacam/`
+  for reference. Pass `DIPLA_WORKER_CONFIG=/path/to/custom.ini` on
+  `make mora-deploy` to deploy a custom arena or the 100 m outdoor profile.
+- **Pre-installed ONNX model families (`share/diplacam/models/`):** Every
+  Diplacam package includes the complete `modules/dipla_cam/models/` directory
+  (FP32, INT16, and INT8 variants of `new_MDN_1200_*`, `new_imitate_1200_*`, and
+  `new_1200_*`, together with their `.ini` descriptors and `_deploy.json`
+  metadata). `modules/dipla_cam/diplacam_settings.ini` (or
+  `DIPLA_SETTINGS=/path/to/settings.ini` during packaging) selects the active
+  `model`, `model_descriptor`, and `metadata`.
 
 The **diplacam** profile packages USHER, Diplacam and their runtime assets,
-without the unrelated camera applications or their OS dependencies. It does
-not start LWIRcam or EARcam. USHER uses the board UART, normally `/dev/serial0`, and
-starts its native Diplacam worker when the mission requests it. This remains
-the supplied CSV-field experiment, not a physical spectrum-camera driver.
+without unrelated optical/audio camera workers. USHER listens on `/dev/serial0`
+and spawns `bin/diplacam` on demand when the flight controller sends `START`.
 Deploying does not arm an aircraft or start an NPS session.
 
-The installed worker configuration is
-`/home/air/sensoraia/share/diplacam/example.ini`; it selects the packaged
-`share/diplacam/field.csv`. Model and experiment settings are beside it in
-`share/diplacam/diplacam_settings.ini`. The service working directory is the
-installation root. The PC demo instead uses
-`modules/dipla_cam/diplacam-nps.ini`; its paths point into the source checkout.
-
-Confirm the selected service:
+Confirm the deployed service and active worker configuration on MORA:
 
 ```sh
 ssh air@theatre.local 'systemctl --no-pager --full status usher.service'
+ssh air@theatre.local 'cat /home/air/sensoraia/share/diplacam/example.ini'
 ssh air@theatre.local 'journalctl -u usher.service -n 50 --no-pager'
 ```
 
@@ -505,27 +503,16 @@ the FTDI UART carries flight requests and returned points at 115200 baud.
 cd ~/paparazzi && ./paparazzi
 ```
 
-Select **Bebop_DIPLACAM**, target **nps**, `userconf/SENSORAIA/sensoraia_demo_control_panel.xml`,
-and the ordinary **Sensoraia Diplacam NPS** session. The cable is selected
-automatically; the PC peer entry prints that it is using MORA instead of
-starting local USHER. **Sensoraia MORA desk NPS** is also available
-when you want startup to require a cable rather than permit PC-only operation.
-With an already open Center, stop the old session and reload the control
-panel after running `./kickstart.sh`.
+Select **Bebop_DIPLACAM** (matching the flight plan to the worker profile
+deployed on MORA), target **nps**,
+`userconf/SENSORAIA/sensoraia_demo_control_panel.xml`, and session
+**Sensoraia Diplacam MORA desk NPS** (which omits PC `USHER` so NPS connects
+over `/dev/ttyUSB0` to MORA). With an already open Center, stop the old session
+and reload the control panel after running `./kickstart.sh`.
 
-Detection uses a single FTDI by-id device, otherwise `/dev/ttyUSB0`. If you
-have several FTDI adapters, choose MORA's actual path explicitly when starting
-Center:
-
-```sh
-cd ~/paparazzi && MORA_UART_DEVICE=/dev/serial/by-id/usb-FTDI_YOUR_ADAPTER ./paparazzi
-```
-
-Both NPS serial endpoints are pinned to that device in a hardware session,
-so a local peer cannot take over later. A leftover `/tmp/usher-sim` makes
-startup stop with an explanation instead of silently testing the PC. End
-the earlier local session before retrying. No serial monitor should own the
-same FTDI port.
+Make sure no local `/tmp/usher-sim` bridge or serial monitor owns the port.
+If your FTDI cable enumerates at another device path, build with
+`DIGITAL_CAM_UART_FALLBACK_DEVICE=/dev/ttyUSB1`.
 
 Use the same **NAV**, **Takeoff**, **Dipla**, **Return** and **Land Here**
 sequence as [Run the PC demo](#run-the-pc-demo). Run NPS at real time.
@@ -554,8 +541,8 @@ Check all of these before calling the exercise successful:
 - The MORA journal shows Diplacam starting, the first-position anchor, and
    planner results while the simulated aircraft requests measurements.
 - GCS receives all eight P1–P8 updates and the mission enters **Follow eight**.
-- The simulated aircraft follows the retained route at 2 m, then requests
-   another chunk without moving the geographic anchor.
+- The simulated aircraft follows the retained route at the configured height,
+   then requests another chunk without moving the geographic anchor.
 - **Return** reaches HOME and **Land Here** ends in **Ground standby** with
    motors off.
 
@@ -566,10 +553,8 @@ deadline are failed results, even if USHER remains active. PC simulation
 results alone do not establish the board's planning latency or memory headroom.
 
 Stop the Center session after landing; the managed USHER service stays on
-MORA. To return to PC-only simulation, disconnect the cable and restart the
-session. To deliberately keep the cable attached while using the PC, start
-Center with `MORA_UART_DEVICE="" ./paparazzi`; the explicitly empty value
-disables cable selection for that session.
+MORA. To return to PC-only simulation, select **Sensoraia Diplacam NPS** (or
+**Sensoraia Diplacam Outdoor NPS**).
 
 ### If The Demo Stops
 
@@ -577,18 +562,17 @@ disables cable selection for that session.
 | --- | --- |
 | `./kickstart.sh` reports missing Paparazzi | Install Paparazzi (or set `PAPARAZZI_HOME`), then repeat `./kickstart.sh` |
 | Native binaries not built yet | Run `make usher diplacam` from the Sensoraia root |
-| Center shows an old aircraft or session | Select `userconf/SENSORAIA/sensoraia_demo_conf.xml` and `userconf/SENSORAIA/sensoraia_demo_control_panel.xml` |
+| Center shows an old aircraft or session | Run `./kickstart.sh --refresh`, then select `userconf/SENSORAIA/sensoraia_demo_conf.xml` and `userconf/SENSORAIA/sensoraia_demo_control_panel.xml` |
 | NPS reports no compiled aircraft | Select **Bebop_DIPLACAM**, target **nps**, and build before starting the session |
-| No local UART connection | Check the printed execution location first; a cable-selected session uses board USHER, not a local peer |
+| Flight plan and worker height mismatch | Pair `sensoraia_dipla_cam_cyberzoo_demo.xml` (1 m) with **Sensoraia Diplacam NPS** and `sensoraia_dipla_cam_demo.xml` (2 m) with **Sensoraia Diplacam Outdoor NPS** |
 | Entry remains at CENTRE | Check GPS, height and arrival/dwell conditions; the mission has not started measurements yet |
 | Loading returns to Standby | Inspect the USHER console for model, field or pose errors; press **Dipla** again only after resolving the error |
 | Updates stop while following | The mission returns to HOLD/Standby after its update deadline; use **Return** and **Land Here** |
 | Worker reports a lost survey | A STOP must end the lost survey before starting again; the supplied Standby and Begin survey blocks issue it |
 | Board service starts LWIRcam/EARcam instead of Diplacam | Repeat deployment with `MORA_PROFILE=diplacam` |
-| MORA journal stays quiet during the desk flight | Confirm **execution: MORA**, press **Dipla** after takeoff, then check the selected cable, crossed UART wiring and permissions |
-| Multiple FTDI cables are detected | Set `MORA_UART_DEVICE` to MORA's stable by-id path before kickoff |
-| Startup reports an existing `/tmp/usher-sim` | Stop the earlier local USHER session; do not start a second peer or silently switch computers |
-| Board receives requests but no route loads | Read the worker error in the MORA journal; check model/field paths, memory and planning time rather than changing the flight height |
+| MORA journal stays quiet during the desk flight | Select **Sensoraia Diplacam MORA desk NPS**, press **Dipla** after takeoff, and check `/dev/ttyUSB0` wiring and permissions |
+| Startup reports an existing `/tmp/usher-sim` | Stop the earlier local USHER session; do not start a second peer |
+| Board receives requests but no route loads | Read the worker error in the MORA journal; check model/field paths, worker profile, memory and planning time |
 | Deployment reports another listener on `127.0.0.1:32000` | Find its owner with `ss -lunp '( sport = :32000 )'` on MORA; stop the older camera service before repeating deployment |
 | Journal reports permission errors under `/root` | Redeploy the current service template; USHER must run with `air`'s home directory, not a `HOME=%h` override |
 | NPS exits with `Floating point exception` | Inspect the simulator backtrace before retrying; a speed-norm/integer-square-root crash is on the FC side, not a MORA inference timeout |
@@ -599,9 +583,7 @@ disables cable selection for that session.
 
 The USHER console contains native worker diagnostics and shot results. The
 worker reports the captured anchor latitude/longitude in integer 1e-7-degree
-units and the shot number that established it. Kickoff
-keeps the build log and standalone preflight output under
-`~/.local/state/sensoraia/kickoff/` (or the corresponding `XDG_STATE_HOME`).
+units and the shot number that established it.
 
 ## Understand A Refresh
 

@@ -20,9 +20,9 @@ $(ONNXRUNTIME_BIN_X64): $(ONNXRUNTIME_X64_SOURCE) | $(BIN_DIR)
 $(ONNXRUNTIME_BIN_ARM64): $(ONNXRUNTIME_ARM64_SOURCE) | $(BIN_DIR)
 	@temporary=$$(mktemp '$@.XXXXXX'); cp -f '$<' "$$temporary" && chmod 0755 "$$temporary" && mv -f "$$temporary" '$@'
 
-$(BUILD_DIR)/inference/%.o: src/%.c $(wildcard src/onnx_*.h src/inference_*.h) src/bounded_ini.h src/jpeg_marker_guard.h build-support/make/onnxruntime.mk
+$(BUILD_DIR)/inference/%.o: src/%.c $(wildcard src/onnx_*.h src/inference_*.h) src/bounded_ini.h src/jpeg_marker_guard.h build-support/make/onnxruntime.mk $(CONFIG_STAMP)
 	@mkdir -p $(@D)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -fno-tree-loop-distribute-patterns $(TARGET_ARCH_FLAGS) $(if $(IMX500_SYSROOT),--sysroot='$(IMX500_SYSROOT)') \
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fno-tree-loop-distribute-patterns $(TARGET_ARCH_FLAGS) $(IMX500_SYSROOT_CFLAGS) \
 	  $(INFERENCE_CPPFLAGS) -D_POSIX_C_SOURCE=200809L -MMD -MP -c $< -o $@
 
 -include $(INFERENCE_OBJECTS:.o=.d)

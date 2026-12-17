@@ -22,6 +22,9 @@ STRIPFLAGS ?= --strip-all
 ARM64_CC ?= $(CROSS_COMPILE)gcc
 ARM64_SYSROOT ?=
 ARM64_ARCH_FLAGS ?= -mcpu=cortex-a53
+_CHDK_NATIVE_CC_VER = $(shell $(CC) -dumpfullversion -dumpversion 2>/dev/null || true)
+_CHDK_ARM64_CC_VER = $(shell $(ARM64_CC) -dumpfullversion -dumpversion 2>/dev/null || true)
+ARM64_SYSROOT_CFLAGS = $(if $(ARM64_SYSROOT),--sysroot='$(ARM64_SYSROOT)'$(if $(wildcard $(ARM64_SYSROOT)/usr/include/stdio.h), -isystem '$(ARM64_SYSROOT)/usr/include/aarch64-linux-gnu' -isystem '$(ARM64_SYSROOT)/usr/include'))
 
 VERSION_TOOL ?= $(if $(SENSORAIA_ROOT),$(SENSORAIA_ROOT)/build-support/next_build_version.sh)
 VERSION_STATE ?= $(if $(SENSORAIA_ROOT),$(SENSORAIA_ROOT)/build_versions.ini)
@@ -91,20 +94,20 @@ arm64-check:
 	    'Debian Trixie / Ubuntu: sudo apt-get update && sudo apt-get install gcc-aarch64-linux-gnu' \
 	    'Install the compiler on the development PC, not on MORA.'; exit 1; }
 	@printf '#include <linux/usbdevice_fs.h>\n' | \
-	  $(ARM64_CC) $(if $(ARM64_SYSROOT),--sysroot=$(ARM64_SYSROOT)) $(CPPFLAGS) $(CFLAGS) -fsyntax-only -x c - >/dev/null 2>&1 || { \
+	  $(ARM64_CC) $(ARM64_SYSROOT_CFLAGS) $(CPPFLAGS) $(CFLAGS) -fsyntax-only -x c - >/dev/null 2>&1 || { \
 	  printf '%s\n' 'chdkbridge: Linux USB kernel headers cannot be compiled with the ARM64 compiler.' \
 	    'Debian Trixie / Ubuntu: sudo apt-get install linux-libc-dev-arm64-cross gcc-aarch64-linux-gnu'; exit 1; }
 
 $(NATIVE_FLAGS_STAMP): FORCE
 	@mkdir -p '$(@D)'
 	@temporary='$@.tmp.$$'; \
-	  printf '%s\n' 'CC=$(CC)' 'CPPFLAGS=$(CPPFLAGS) $(VERSION_CPPFLAGS)' 'CFLAGS=$(CFLAGS)' 'LDFLAGS=$(LDFLAGS)' 'LDLIBS=$(LDLIBS)' > "$$temporary"; \
+	  printf '%s\n' 'CC=$(CC)' 'CC_VER=$(_CHDK_NATIVE_CC_VER)' 'CPPFLAGS=$(CPPFLAGS) $(VERSION_CPPFLAGS)' 'CFLAGS=$(CFLAGS)' 'LDFLAGS=$(LDFLAGS)' 'LDLIBS=$(LDLIBS)' > "$$temporary"; \
 	  cmp -s "$$temporary" '$@' || mv -f "$$temporary" '$@'; rm -f "$$temporary"
 
 $(ARM64_FLAGS_STAMP): FORCE
 	@mkdir -p '$(@D)'
 	@temporary='$@.tmp.$$'; \
-	  printf '%s\n' 'CC=$(ARM64_CC)' 'SYSROOT=$(ARM64_SYSROOT)' 'CFLAGS=$(CFLAGS) $(ARM64_ARCH_FLAGS)' 'LDFLAGS=$(LDFLAGS)' 'LDLIBS=$(LDLIBS)' > "$$temporary"; \
+	  printf '%s\n' 'CC=$(ARM64_CC)' 'CC_VER=$(_CHDK_ARM64_CC_VER)' 'SYSROOT=$(ARM64_SYSROOT)' 'SYSROOT_CFLAGS=$(ARM64_SYSROOT_CFLAGS)' 'CFLAGS=$(CFLAGS) $(ARM64_ARCH_FLAGS)' 'LDFLAGS=$(LDFLAGS)' 'LDLIBS=$(LDLIBS)' > "$$temporary"; \
 	  cmp -s "$$temporary" '$@' || mv -f "$$temporary" '$@'; rm -f "$$temporary"
 
 ifeq ($(HAS_VERSION_TOOL),1)
@@ -125,7 +128,7 @@ $(NATIVE_DIR)/chdkbridge.o: chdkbridge.c usbfs.h version.h $(NATIVE_VERSION_HEAD
 
 $(ARM64_DIR)/chdkbridge.o: chdkbridge.c usbfs.h version.h $(ARM64_VERSION_HEADER) $(ARM64_FLAGS_STAMP) | arm64-check
 	@mkdir -p '$(@D)'
-	$(ARM64_CC) $(if $(ARM64_SYSROOT),--sysroot=$(ARM64_SYSROOT)) $(CPPFLAGS) $(VERSION_CPPFLAGS) $(CFLAGS) $(ARM64_ARCH_FLAGS) $(DEPFLAGS) -include '$(ARM64_VERSION_HEADER)' -c $< -o $@
+	$(ARM64_CC) $(ARM64_SYSROOT_CFLAGS) $(CPPFLAGS) $(VERSION_CPPFLAGS) $(CFLAGS) $(ARM64_ARCH_FLAGS) $(DEPFLAGS) -include '$(ARM64_VERSION_HEADER)' -c $< -o $@
 
 ifeq ($(and $(HAS_VERSION_TOOL),$(filter 1,$(VERSION_BUMP))),1)
 $(NATIVE_DIR)/chdkbridge: chdkbridge.c usbfs.h version.h Makefile $(VERSION_TOOL) $(NATIVE_FLAGS_STAMP) FORCE | native-check
@@ -137,7 +140,7 @@ $(NATIVE_DIR)/chdkbridge: chdkbridge.c usbfs.h version.h Makefile $(VERSION_TOOL
 $(ARM64_DIR)/chdkbridge: chdkbridge.c usbfs.h version.h Makefile $(VERSION_TOOL) $(ARM64_FLAGS_STAMP) FORCE | arm64-check
 	@mkdir -p '$(@D)'
 	VERSION_BUMP=1 bash '$(VERSION_TOOL)' '$(VERSION_STATE)' '$(VERSION_LOCK)' chdkbridge CHDKBRIDGE_VERSION '$(ARM64_VERSION_HEADER)' -- \
-	  $(ARM64_CC) $(if $(ARM64_SYSROOT),--sysroot=$(ARM64_SYSROOT)) $(CPPFLAGS) $(VERSION_CPPFLAGS) $(CFLAGS) $(ARM64_ARCH_FLAGS) -include '$(ARM64_VERSION_HEADER)' -o $@ chdkbridge.c $(LDFLAGS) $(LDLIBS)
+	  $(ARM64_CC) $(ARM64_SYSROOT_CFLAGS) $(CPPFLAGS) $(VERSION_CPPFLAGS) $(CFLAGS) $(ARM64_ARCH_FLAGS) -include '$(ARM64_VERSION_HEADER)' -o $@ chdkbridge.c $(LDFLAGS) $(LDLIBS)
 	$(ARM64_STRIP) $(STRIPFLAGS) $@
 else
 $(NATIVE_DIR)/chdkbridge: $(NATIVE_DIR)/chdkbridge.o

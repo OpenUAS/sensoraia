@@ -75,6 +75,14 @@ sudo apt install build-essential cmake meson ninja-build pkg-config \
 
 These are development-PC packages, installed once. The cross-compilers let
 the same PC build the ARM64 applications as well as native applications.
+Standard Debian/Ubuntu GCC toolchains (**GCC 13, 14, 15, and 16+**) work out
+of the box without pinning a compiler package; if multiple versions are
+installed, `GCC_VERSION=<major>` (for example `make all GCC_VERSION=14`)
+selects a specific toolchain across native and ARM64 targets, and compiler
+switches automatically refresh CMake, SDK, and LTO caches without `make clean`.
+Dynamic ARM64 binaries link against the prepared Raspberry Pi OS Trixie
+sysroot (`GLIBC <= 2.41`, `GLIBCXX <= 3.4.33`, `CXXABI <= 1.3.15`) and are
+ABI-checked during packaging, so newer PC distributions deploy cleanly to MORA.
 No preinstalled `libcamera-dev`, private camera checkout or manual copying of
 camera headers is required: the normal build compiles its pinned native
 camera library from source into the checkout's private build area.
@@ -251,43 +259,37 @@ photographs.
 
 ## Deploy To MORA
 
-### 1. Cross-Build And Package On The PC
+Deployment always cross-builds on your Linux PC and uploads verified ARM64
+binaries—no compiler, Python planner, or development packages are installed on
+MORA.
 
-After `make all` has completed, package the ARM64 applications on the same PC:
+### 1. Choose Your Camera And Package Profile
 
-```sh
-make mora-package MORA_INSTALL_DIR=/home/air/sensoraia
-```
+Set `CAMERA = <name>` in `camera.conf` at the Sensoraia root (`spottercam`,
+`aicam`, `lwircam`, `chdk`, `earcam`, `loomcam`, or `diplacam`), **or** pass
+`CAMERA=<name>` on the `make` command line without editing any systemd service
+file.
 
-The cross-compilers were installed in the PC prerequisite step. The build's
-private ARM64 SDK already includes ALSA; you do not need to enable system
-ARM64 multiarch or install `libasound2-dev:arm64` for this normal workflow.
-Packaging refreshes ARM64 binaries as needed and prepares the install package.
-It does not contact the board or restart a service. Keep the same
-`MORA_INSTALL_DIR` for packaging and deployment.
+Choose between the **full-suite package** and a **single-sensor profile**
+depending on whether you are setting up a board or iterating on one sensor:
 
-### 2. Choose Your Camera (`camera.conf` Or `CAMERA=...`)
+| Deployment Mode | Command | What Gets Installed & Started On MORA |
+| --- | --- | --- |
+| **Full suite** (`MORA_PROFILE=default`) | `make mora-deploy MORA_SSH_TARGET=air@theatre.local` | Installs **all** Sensoraia ARM64 applications and models; configures `usher.service` to start the `CAMERA` from `camera.conf` (or `CAMERA=<name>`) |
+| **Diplacam-only** (`MORA_PROFILE=diplacam`) | `make mora-deploy MORA_PROFILE=diplacam MORA_SSH_TARGET=air@theatre.local` | Fast ~26 MB upload containing only `usher`, `bin/diplacam`, ONNX Runtime, and `share/diplacam/` models/field; starts Diplacam |
+| **LWIR-only** (`MORA_PROFILE=lwircam`) | `make mora-deploy MORA_PROFILE=lwircam MORA_SSH_TARGET=air@theatre.local` | Compact thermal-only upload (`usher`, `bin/lwircam`, `bin/lwir_calibrate`, `bin/soda`, `bin/camera_lens`, and LWIR models); starts LWIRcam |
 
-Open `camera.conf` in the Sensoraia root and set `CAMERA` to the sensor you want
-MORA's `usher.service` to run (`spottercam`, `aicam`, `lwircam`, `chdk`,
-`earcam`, `loomcam`, or `diplacam`), **or** pass `CAMERA=<name>` directly on the
-command line without editing any service template:
+AIcam, Spottercam, and LOOMcam share the same physical IMX500 sensor; run only
+one of them at a time. For Diplacam, `DIPLA_WORKER_CONFIG` selects which worker
+INI becomes `/home/air/sensoraia/share/diplacam/example.ini` (defaulting to
+`modules/dipla_cam/diplacam-cyberzoo.ini`; pass
+`DIPLA_WORKER_CONFIG="$PWD/modules/dipla_cam/diplacam-example.ini"` for the
+100 m outdoor profile). See [Choose a camera](usher-camera-pipeline.md#choose-a-camera).
 
-```sh
-make mora-package CAMERA=lwircam MORA_INSTALL_DIR=/home/air/sensoraia
-```
+### 2. Deploy And Activate (`make mora-deploy`)
 
-The default `CAMERA = spottercam` starts Spottercam (`--spottercam`) on the
-IMX500 AI Camera with `nn_vehicles.rpk`. All other camera binaries remain
-installed on MORA so switching cameras later is just changing `CAMERA` and
-redeploying. For smaller single-purpose packages, `MORA_PROFILE=lwircam` or
-`MORA_PROFILE=diplacam` remain available. AIcam, Spottercam, and LOOMcam share
-the same physical IMX500 sensor; run only one of them at a time. See
-[Choose a camera](usher-camera-pipeline.md#choose-a-camera).
-
-### 3. Upload And Activate
-
-Safe operation is the end user's responsibility.
+Safe operation is the end user's responsibility. From the Sensoraia root on
+your PC:
 
 ```sh
 make mora-deploy \
@@ -295,15 +297,45 @@ make mora-deploy \
   MORA_INSTALL_DIR=/home/air/sensoraia
 ```
 
-Deployment refreshes the package, stages the files, checks the package and
-runtime dependencies, backs up the installed release, and activates the
-service. If you overrode `CAMERA=<name>` on the command line instead of
-editing `camera.conf`, include `CAMERA=<name>` on `make mora-deploy` as well.
-The command reports the staging and backup paths.
+(`MORA_SSH_TARGET` defaults to `air@theatre.local` and `MORA_INSTALL_DIR`
+defaults to `/home/air/sensoraia`, so `make mora-deploy` alone uses those
+defaults. If you overrode `CAMERA=<name>` or `MORA_PROFILE=<name>`, pass it on
+`make mora-deploy`.)
 
-If activation needs a sudo password, use the interactive procedure in
-[Deployment recovery](usher-camera-pipeline.md#when-sudo-requires-your-password).
-Use the staging path printed by your own upload, not one from an old example.
+What `make mora-deploy` does step by step:
+
+1. **Cross-builds and packages on the PC (`mora-package`):** Compiles any
+   changed ARM64 binaries against the Raspberry Pi OS Trixie SDK, strips debug
+   symbols, bundles matching models/descriptors, and writes `SHA256SUMS`. (Run
+   `make mora-package` alone when you want to build and verify the release
+   offline without contacting MORA.)
+2. **Wakes mDNS and stages atomically over SSH:** Wakes sleeping `*.local`
+   Wi-Fi radios if needed and uploads the verified package via `rsync` into an
+   isolated staging directory (`/home/air/sensoraia/.deploy.XXXXXXXX`) without
+   touching the running installation.
+3. **Runs on-board preflight checks before stopping USHER:** Verifies
+   `SHA256SUMS` on MORA, checks shared-library links (`ldd`), validates ONNX
+   models/descriptors, and runs each packaged worker's `--version` /
+   `--self-test` while the current `usher.service` is still untouched.
+4. **Backs up, activates, or rolls back automatically:** Saves the previous
+   installation and `/etc/systemd/system/usher.service` into `$stage/backup`,
+   stops `usher.service`, installs the new files and udev/systemd units,
+   reloads `systemd`, and starts `usher.service`. If any activation check
+   fails, `deploy_mora_remote.sh` automatically restores `$stage/backup`.
+
+### 3. Hands-Free Or Interactive `sudo` On MORA
+
+Installing `/etc/systemd/system/usher.service` and restarting `usher.service`
+uses `sudo` on MORA:
+
+- **Hands-free (no password prompt):** Configure passwordless `sudo` for `air`
+  on MORA, or store your MORA `sudo` password in `/home/air/pass.txt` with
+  `chmod 600 /home/air/pass.txt` as shown in the
+  [desk-test automation guide](desk-test.md#optional-full-hands-free-automation-with-homeairpasstxt).
+- **Interactive recovery:** If upload succeeded and reported `sudo: a password
+  is required`, no rebuild or re-upload is needed—run the one-line activation
+  command in [Deployment recovery](usher-camera-pipeline.md#when-sudo-requires-your-password)
+  using the `.deploy.XXXXXXXX` staging path printed in your terminal.
 
 ### 4. Confirm The Installed Release
 
@@ -312,18 +344,19 @@ ssh air@theatre.local 'systemctl --no-pager --full status usher.service'
 ssh air@theatre.local 'journalctl -u usher.service -n 50 --no-pager'
 ```
 
-Expect the service to be active and the selected sensors to initialize.
-Make a bench capture, confirm that the JPEG is readable, and inspect its
-metadata before connecting flight requests. Service startup alone does not
-confirm capture quality, calibration or sustained operation.
+Expect `Active: active (running)` with the `ExecStart=` line matching your
+selected camera (`--spottercam`, `--lwircam`, `--diplacam-config ...`, etc.).
+Make a bench capture or desk-test session to confirm end-to-end operation
+before flight; service startup alone does not confirm camera focus, calibration,
+or field accuracy.
 
-To watch subsequent activity:
+To follow live activity on MORA while flying or desk-testing:
 
 ```sh
 ssh -t air@theatre.local 'journalctl -fu usher.service'
 ```
 
-Ctrl+C stops log following, not the service.
+Ctrl+C stops log following without stopping `usher.service`.
 
 ## Choose Your Next Guide
 

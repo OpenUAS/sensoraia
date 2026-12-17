@@ -54,7 +54,7 @@ $(PANGEA_OUTPUT): $(PANGEA_OBJECTS) $(BUILD_DIR)/project/camera_profile.o $(BUIL
 endif
 
 $(PANGEA_CONFIG_STAMP): FORCE
-	$(call sensoraia-write-stamp,CXX PANGEA_CXXFLAGS)
+	$(call sensoraia-write-stamp,CXX _SENSORAIA_CXX_VER PANGEA_CXXFLAGS)
 
 pangea-clean:
 	rm -rf .build/pangea .build/pangea-config.stamp .build/arm64/pangea .build/arm64/pangea-config.stamp bin/pangea bin/pangea-arm64
@@ -116,7 +116,7 @@ $(LENS_OUTPUT): $(BUILD_DIR)/camera_lens.o $(LENS_OPENCV_ROOT)/lib/libopencv_cal
 endif
 
 $(LENS_CONFIG_STAMP): FORCE
-	$(call sensoraia-write-stamp,CXX LENS_CXXFLAGS)
+	$(call sensoraia-write-stamp,CXX _SENSORAIA_CXX_VER LENS_CXXFLAGS)
 
 $(BUILD_DIR)/lens-sha256fst.o: src/sha256fst.c src/sha256fst.h $(CONFIG_STAMP)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
@@ -128,7 +128,8 @@ $(LENS_OPENCV_STAMP): FORCE
 	  temporary=$$(mktemp "$$1.tmp.XXXXXX"); \
 	  trap '\''rm -f -- "$$temporary"'\'' EXIT; \
 	  { printf "%s\n" \
-	      "SOURCE=$$2" "CC=$$3" "CXX=$$4" "TARGET=$$5" \
+	      "SOURCE=$$2" "CC=$$3" "CXX=$$4" "CC_VER=$$($$3 -dumpfullversion -dumpversion 2>/dev/null || true)" \
+	      "CXX_VER=$$($$4 -dumpfullversion -dumpversion 2>/dev/null || true)" "TARGET=$$5" \
 	      "TARGET_ARCH_FLAGS=$$6" "WITH_PTHREADS_PF=OFF"; \
 	    test -f "$$2/CMakeLists.txt"; \
 	    (cd -- "$$2" && LC_ALL=C find . \
@@ -144,6 +145,9 @@ opencv-source-check: $(LENS_OPENCV_LIBRARIES)
 
 $(LENS_OPENCV_LIBRARIES) &: Makefile build-support/make/vision.mk $(LENS_OPENCV_STAMP)
 	set -e; exec 9>'$(LENS_OPENCV_ROOT)/../build.lock'; flock 9; \
+	if test -f '$(LENS_OPENCV_BUILD)/CMakeCache.txt' && test '$(LENS_OPENCV_STAMP)' -nt '$(LENS_OPENCV_BUILD)/CMakeCache.txt'; then \
+	  rm -rf '$(LENS_OPENCV_BUILD)/CMakeCache.txt' '$(LENS_OPENCV_BUILD)/CMakeFiles'; \
+	fi; \
 	for configure_pass in 1 2; do \
 	cmake -S '$(OPENCV_SOURCE)' -B '$(LENS_OPENCV_BUILD)' \
 	  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX='$(LENS_OPENCV_ROOT)' \

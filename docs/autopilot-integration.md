@@ -61,7 +61,7 @@ See the complete [flight walkthrough](../examples/paparazzi/README.md#4-fly-from
 | **EARcam** | `Easystar_3_EARCAM` (Fixed wing) | **Sensoraia EARcam NPS** | Flower search over a simulated acoustic beacon and guarded `TARGET` waypoint update |
 | **LOOMcam** | `Easystar_3_LOOMCAM` (Fixed wing) | **Sensoraia LOOMcam NPS** | Outbound reference archiving (`START`) followed by return-leg evaluation (`STOP`) |
 | **MIMIC / PANGEA** | `Easystar_3_MIMIC` (Fixed wing) | **Sensoraia MIMIC PANGEA NPS** | Renders camera views from cached aerial tiles and reconstructs a georeferenced photo map |
-| **Diplacam** | `Bebop_DIPLACAM` (Rotorcraft) | **Sensoraia Diplacam NPS** | Native GP/diffusion planner refreshing eight 2 m sampling waypoints (`P1..P8`) |
+| **Diplacam** | `Bebop_DIPLACAM` (Rotorcraft) | **Sensoraia Diplacam NPS** | Native GP/neural planner refreshing eight sampling waypoints (`P1..P8`) in the 1 m Cyberzoo arena (or **Sensoraia Diplacam Outdoor NPS** for 2 m outdoor) |
 
 Fixed-wing flight plans and the `Bebop_DIPLACAM` rotorcraft flight plan are not
 interchangeable: always pair a flight plan with the matching vehicle firmware.

@@ -16,6 +16,10 @@
 .DEFAULT_GOAL := all
 ifneq ($(filter clean clean-apps,$(MAKECMDGOALS)),)
 .NOTPARALLEL:
+else ifeq ($(MAKELEVEL),0)
+ifneq ($(word 2,$(filter all arm64 mora mora-package mora-release mora-deploy,$(MAKECMDGOALS))),)
+.NOTPARALLEL:
+endif
 endif
 export PYTHONDONTWRITEBYTECODE := 1
 export SENSORAIA_ROOT := $(CURDIR)
@@ -292,6 +296,7 @@ help::
 	  'make chdkbridge[-arm64]                   Build the CHDK USB/PTP controller' \
 	  'make lwircam[-arm64]                      Build LWIRcam; LWIR_ENABLE_ANALYSIS=1 / LWIR_ENABLE_MOCK=1 opt in' \
 	  'ARM64_BOARD=pi-zero2w|radxa-zero3w|orange-pi5b|generic  Select target CPU tuning; Pi Zero 2 W is default' \
+	  'GCC_VERSION=13|14|15|16                   Optional GCC major override (default uses system gcc/g++)' \
 	  'make spottercam[-arm64]                   Build the native IMX500 vehicle detector' \
 	  'make aicam[-arm64]                        Build USHER and the native photo-only camera worker' \
 	  'make loomcam[-arm64]                      Build the LOOM framework and IMX500 capture process' \

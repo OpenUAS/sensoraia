@@ -179,6 +179,21 @@ while read -r mode origin source destination || [[ -n "$mode" ]]; do
       echo "Debug or static symbol sections remain in $destination" >&2
       exit 1
     fi
+    latest_glibc=$("${cross_compile}readelf" --version-info "$output" | sed -n 's/.*Name: GLIBC_\([0-9.]*\).*/\1/p' | sort -V | tail -n 1)
+    if [[ -n "$latest_glibc" && "$(printf '%s\n' 2.41 "$latest_glibc" | sort -V | tail -n 1)" != 2.41 ]]; then
+      echo "Not Trixie-compatible: $destination needs GLIBC_$latest_glibc" >&2
+      exit 1
+    fi
+    latest_glibcxx=$("${cross_compile}readelf" --version-info "$output" | sed -n 's/.*Name: GLIBCXX_\([0-9.]*\).*/\1/p' | sort -V | tail -n 1)
+    if [[ -n "$latest_glibcxx" && "$(printf '%s\n' 3.4.33 "$latest_glibcxx" | sort -V | tail -n 1)" != 3.4.33 ]]; then
+      echo "Not Trixie-compatible: $destination needs GLIBCXX_$latest_glibcxx" >&2
+      exit 1
+    fi
+    latest_cxxabi=$("${cross_compile}readelf" --version-info "$output" | sed -n 's/.*Name: CXXABI_\(1\.3\.[0-9]*\).*/\1/p' | sort -V | tail -n 1)
+    if [[ -n "$latest_cxxabi" && "$(printf '%s\n' 1.3.15 "$latest_cxxabi" | sort -V | tail -n 1)" != 1.3.15 ]]; then
+      echo "Not Trixie-compatible: $destination needs CXXABI_$latest_cxxabi" >&2
+      exit 1
+    fi
   fi
   printf '%s %s\n' "$mode" "$destination" >> "$temporary/install.manifest"
   files+=("$destination")

@@ -1,6 +1,7 @@
 # LWIRcam variables, source-preparation, capture, verification, and clean rules.
 LWIR_BUILD = $(abspath $(BUILD_DIR))/lwir
 LWIR_SYSROOT = $(if $(IMX500_SYSROOT),--sysroot='$(IMX500_SYSROOT)')
+LWIR_SYSROOT_CFLAGS = $(IMX500_SYSROOT_CFLAGS)
 LWIR_ARCH_FLAGS = $(if $(filter -arm64,$(OUTPUT_SUFFIX)),$(TARGET_ARCH_FLAGS) -mno-outline-atomics)
 LWIR_SANITIZE ?= 0
 LWIR_ENABLE_ANALYSIS ?= 0
@@ -62,35 +63,35 @@ $(eval $(call sensoraia-module-verify-rules,lwircam,bin/lwircam,bin/lwircam-arm6
 
 $(LWIR_BUILD)/lwir_%.o: modules/lwir_cam/lwir_%.c modules/lwir_cam/lwir_frame.h $(LWIR_BUILD)/configuration.stamp Makefile
 	@mkdir -p $(@D)
-	$(CC) $(LWIR_INCLUDES) $(CPPFLAGS) $(CFLAGS) -fno-tree-loop-distribute-patterns $(LWIR_SAN_FLAGS) $(LWIR_SYSROOT) $(LWIR_ARCH_FLAGS) -D_POSIX_C_SOURCE=200809L \
+	$(CC) $(LWIR_INCLUDES) $(CPPFLAGS) $(CFLAGS) -fno-tree-loop-distribute-patterns $(LWIR_SAN_FLAGS) $(LWIR_SYSROOT_CFLAGS) $(LWIR_ARCH_FLAGS) -D_POSIX_C_SOURCE=200809L \
 	  $(LWIR_INCLUDES) -pthread -MMD -MP -c $< -o $@
 
 $(LWIR_BUILD)/lwir_image.o $(LWIR_BUILD)/lwir_mock.o: $(LWIR_JPEG_DEPS)
 
 $(LWIR_BUILD)/lwir_ssse3.o: modules/lwir_cam/lwir_ssse3.c modules/lwir_cam/lwir_render.h modules/lwir_cam/lwir_frame.h $(LWIR_BUILD)/configuration.stamp Makefile
 	@mkdir -p $(@D)
-	$(CC) $(LWIR_INCLUDES) $(CPPFLAGS) $(CFLAGS) -fno-tree-loop-distribute-patterns $(LWIR_SAN_FLAGS) $(LWIR_SYSROOT) -mssse3 -D_POSIX_C_SOURCE=200809L \
+	$(CC) $(LWIR_INCLUDES) $(CPPFLAGS) $(CFLAGS) -fno-tree-loop-distribute-patterns $(LWIR_SAN_FLAGS) $(LWIR_SYSROOT_CFLAGS) -mssse3 -D_POSIX_C_SOURCE=200809L \
 	  $(LWIR_INCLUDES) -MMD -MP -c $< -o $@
 
 $(LWIR_BUILD)/lwir_capture.o: modules/lwir_cam/lwir_capture.c modules/lwir_cam/lwir_device.h modules/lwir_cam/lwir_image.h modules/lwir_cam/lwir_features.h $(LWIRCAM_VERSION_HEADER) modules/lwir_cam/version.h $(LWIR_BUILD)/configuration.stamp Makefile
 	@mkdir -p $(@D)
-	$(CC) $(LWIR_INCLUDES) $(CPPFLAGS) $(CFLAGS) -fno-tree-loop-distribute-patterns $(LWIR_SAN_FLAGS) $(LWIR_SYSROOT) $(LWIR_ARCH_FLAGS) -D_POSIX_C_SOURCE=200809L \
+	$(CC) $(LWIR_INCLUDES) $(CPPFLAGS) $(CFLAGS) -fno-tree-loop-distribute-patterns $(LWIR_SAN_FLAGS) $(LWIR_SYSROOT_CFLAGS) $(LWIR_ARCH_FLAGS) -D_POSIX_C_SOURCE=200809L \
 	  -include '$(LWIRCAM_VERSION_HEADER)' -DLWIRCAM_GIT_SHA='"$(USHER_GIT_SHA)"' \
 	  $(LWIR_INCLUDES) -pthread -MMD -MP -c modules/lwir_cam/lwir_capture.c -o $@
 
-LWIR_STAMP_CFLAGS = $(OPTFLAGS) $(LWIR_SAN_FLAGS) $(LWIR_SYSROOT) $(LWIR_ARCH_FLAGS) $(LWIR_FEATURE_FLAGS) -DIMAGE_EXIF_ATOMIC_REPLACE=$(EXIF_ATOMIC_REPLACE)
+LWIR_STAMP_CFLAGS = $(OPTFLAGS) $(LWIR_SAN_FLAGS) $(LWIR_SYSROOT_CFLAGS) $(LWIR_ARCH_FLAGS) $(LWIR_FEATURE_FLAGS) -DIMAGE_EXIF_ATOMIC_REPLACE=$(EXIF_ATOMIC_REPLACE)
 $(LWIR_BUILD)/configuration.stamp: FORCE
-	$(call sensoraia-write-stamp,CC LWIR_STAMP_CFLAGS)
+	$(call sensoraia-write-stamp,CC _SENSORAIA_CC_VER LWIR_STAMP_CFLAGS)
 
 $(LWIR_BUILD)/jpeg/%.o: $(LIBJPEG)/%.c $(LWIR_BUILD)/configuration.stamp
 	@mkdir -p $(@D)
-	$(CC) $(OPTFLAGS) $(LWIR_SAN_FLAGS) $(if $(filter 1,$(LWIR_SANITIZE)),-fno-sanitize=shift-base) $(LWIR_SYSROOT) $(LWIR_ARCH_FLAGS) -I $(LIBJPEG) -MMD -MP -c $< -o $@
+	$(CC) $(OPTFLAGS) $(LWIR_SAN_FLAGS) $(if $(filter 1,$(LWIR_SANITIZE)),-fno-sanitize=shift-base) $(LWIR_SYSROOT_CFLAGS) $(LWIR_ARCH_FLAGS) -I $(LIBJPEG) -MMD -MP -c $< -o $@
 
 $(LWIR_BUILD)/exifite.o $(LWIR_BUILD)/sha256fst.o $(LWIR_BUILD)/inference_settings.o: $(LWIR_BUILD)/%.o: src/%.c $(LWIR_BUILD)/configuration.stamp
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LWIR_SAN_FLAGS) $(LWIR_SYSROOT) $(LWIR_ARCH_FLAGS) -D_POSIX_C_SOURCE=200809L -I src -MMD -MP -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LWIR_SAN_FLAGS) $(LWIR_SYSROOT_CFLAGS) $(LWIR_ARCH_FLAGS) -D_POSIX_C_SOURCE=200809L -I src -MMD -MP -c $< -o $@
 
 $(LWIR_BUILD)/inference_jpeg.o: src/inference_jpeg.c $(LWIR_BUILD)/configuration.stamp $(LWIR_JPEG_DEPS)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LWIR_SAN_FLAGS) $(LWIR_SYSROOT) $(LWIR_ARCH_FLAGS) $(LWIR_INCLUDES) -MMD -MP -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LWIR_SAN_FLAGS) $(LWIR_SYSROOT_CFLAGS) $(LWIR_ARCH_FLAGS) $(LWIR_INCLUDES) -MMD -MP -c $< -o $@
 
 $(LWIR_OUTPUT): $(LWIR_OBJECTS) $(LWIR_SUPPORT) $(LWIR_VENDOR_OBJECTS) $(VERSION_BUMP_FORCE) | $(BIN_DIR) $(ONNXRUNTIME_BIN_LIBRARIES)
 	$(CC) $(LWIR_SYSROOT) -nodefaultlibs -Wl,-Map,$(LWIR_BUILD)/link.map \

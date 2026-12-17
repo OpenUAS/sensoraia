@@ -109,33 +109,36 @@ c_args="[]"
 cpp_args="[]"
 link_args="[]"
 machine=()
+cxx_ver=$("$cxx" -dumpfullversion -dumpversion 2>/dev/null || true)
+cxx_major=${cxx_ver%%.*}
+spec_devirt=""
+if [[ "$cxx_major" =~ ^[0-9]+$ ]] && (( cxx_major >= 16 )) &&
+    "$cxx" -fno-devirtualize-speculatively -E -x c++ /dev/null >/dev/null 2>&1; then
+  spec_devirt=", '-fno-devirtualize-speculatively'"
+fi
 if [[ -n "$sysroot" ]]; then
-  gcc_lib=$(find "$sysroot/usr/lib/gcc/$triplet" -name libstdc++.so -printf '%h\n' | sort -V | tail -1)
-  version=${gcc_lib##*/}
-  [[ -n "$gcc_lib" ]] || { echo 'Target SDK lacks the C++ development libraries' >&2; exit 1; }
+  gcc_lib=$(find "$sysroot/usr/lib/gcc/$triplet" "$sysroot/usr/lib/$triplet" -name libstdc++.so -printf '%h\n' 2>/dev/null | sort -V | tail -1)
+  version=$(find "$sysroot/usr/include/c++" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort -V | tail -1)
+  [[ -n "$gcc_lib" && -n "$version" ]] || { echo 'Target SDK lacks the C++ development libraries' >&2; exit 1; }
   cmake_args+=(-DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DCMAKE_SYSROOT="$sysroot")
-  c_args="['--sysroot=$sysroot', '$arch_flags']"
-  cpp_args="['--sysroot=$sysroot', '$arch_flags', '-nostdinc++', '-isystem', '$gcc_lib/include', '-isystem', '$sysroot/usr/include/c++/$version', '-isystem', '$sysroot/usr/include/$triplet/c++/$version']"
+  c_args="['--sysroot=$sysroot', '$arch_flags', '-isystem', '$sysroot/usr/include/$triplet', '-isystem', '$sysroot/usr/include']"
+  cpp_args="['--sysroot=$sysroot', '$arch_flags', '-nostdinc++', '-isystem', '$sysroot/usr/include/c++/$version', '-isystem', '$sysroot/usr/include/$triplet/c++/$version', '-isystem', '$sysroot/usr/include/$triplet', '-isystem', '$sysroot/usr/include'${spec_devirt}]"
   link_args="['--sysroot=$sysroot', '-L$gcc_lib']"
   machine=(--cross-file "$build/cross.ini")
   printf '%s\n' '[binaries]' "c = '$cc'" "cpp = '$cxx'" "ar = '${triplet}-ar'" "strip = '${triplet}-strip'" "pkg-config = 'pkg-config'" \
     '[host_machine]' "system = 'linux'" "cpu_family = 'aarch64'" "cpu = 'aarch64'" "endian = 'little'" \
     '[properties]' "pkg_config_libdir = ['$deps/lib/pkgconfig']" 'needs_exe_wrapper = true' \
     '[built-in options]' "c_args = $c_args" "cpp_args = $cpp_args" "c_link_args = $link_args" "cpp_link_args = $link_args" > "$build/cross.ini"
+elif [[ -n "$spec_devirt" ]]; then
+  cpp_args="['-fno-devirtualize-speculatively']"
 fi
+rm -rf "$build/yaml/CMakeCache.txt" "$build/yaml/CMakeFiles"
 cmake -S "$yaml" -B "$build/yaml" "${cmake_args[@]}"
 cmake --build "$build/yaml"
 cmake --install "$build/yaml"
 printf '%s\n' "prefix=$deps" 'libdir=${prefix}/lib' 'includedir=${prefix}/include' \
   'Name: LibYAML' 'Description: Static YAML parser' 'Version: 0.2.5' \
   'Libs: -L${libdir} -lyaml' 'Cflags: -I${includedir}' > "$deps/lib/pkgconfig/yaml-0.1.pc"
-if [[ "$("$cxx" -dumpversion)" == 16 || "$("$cxx" -dumpversion)" == 16.* ]]; then
-  if [[ "$cpp_args" == '[]' ]]; then
-    cpp_args="['-fno-devirtualize-speculatively']"
-  else
-    cpp_args="${cpp_args%]}, '-fno-devirtualize-speculatively']"
-  fi
-fi
 setup=()
 if [[ -f "$build/camera/build.ninja" ]]; then setup=(--wipe); fi
 env PKG_CONFIG_PATH= PKG_CONFIG_SYSROOT_DIR= PKG_CONFIG_LIBDIR="$deps/lib/pkgconfig" \

@@ -52,7 +52,7 @@ $(BUILD_DIR):
 	@mkdir -p $@
 
 $(CONFIG_STAMP): FORCE | $(BUILD_DIR)
-	$(call sensoraia-write-stamp,CC CXX TARGET_ARCH_FLAGS OPTFLAGS CPPFLAGS CFLAGS CXXFLAGS VENDOR_CFLAGS LDFLAGS LDLIBS)
+	$(call sensoraia-write-stamp,CC CXX _SENSORAIA_CC_VER _SENSORAIA_CXX_VER TARGET_ARCH_FLAGS OPTFLAGS CPPFLAGS CFLAGS CXXFLAGS VENDOR_CFLAGS LDFLAGS LDLIBS)
 
 
 $(BUILD_DIR)/project/soda.o: src/soda.cpp src/soda_object_postprocess.h src/version.h src/path_utils.h src/jpeg_marker_guard.h $(SODA_VERSION_HEADER) $(CONFIG_STAMP)

@@ -5,9 +5,10 @@ DIPLA_AIGENLIB_BUILD = $(DIPLA_BUILD)-aigenlib
 DIPLA_RUNTIME = $(ONNXRUNTIME_ROOT)
 DIPLA_RUNTIME_LIBRARY = $(ONNXRUNTIME_LIBRARY)
 DIPLA_FIELD ?= $(CURDIR)/modules/dipla_cam/data/map_26_NAIP_grid_counts.csv
-DIPLA_WORKER_CONFIG ?= $(CURDIR)/modules/dipla_cam/diplacam-example.ini
+DIPLA_WORKER_CONFIG ?= $(CURDIR)/modules/dipla_cam/diplacam-cyberzoo.ini
 
-_DIPLA_CXX_INCLUDE = $(if $(_DIPLA_CXX_INC_SET$(OUTPUT_SUFFIX)),,$(eval _DIPLA_CXX_INC_VAL$(OUTPUT_SUFFIX) := $$(shell $$(CXX) -print-file-name=include))$(eval _DIPLA_CXX_INC_SET$(OUTPUT_SUFFIX) := 1))$(_DIPLA_CXX_INC_VAL$(OUTPUT_SUFFIX))
+_DIPLA_CC_VER = $(_SENSORAIA_CC_VER)
+_DIPLA_CXX_VER = $(_SENSORAIA_CXX_VER)
 
 $(eval $(call sensoraia-version-header-rule,$(DIPLACAM_VERSION_HEADER),diplacam,DIPLACAM_VERSION))
 
@@ -21,13 +22,19 @@ diplacam-aigenlib:
 	mkdir -p '$(dir $(DIPLA_AIGENLIB_BUILD))'; \
 	exec 9>'$(DIPLA_AIGENLIB_BUILD).lock'; \
 	flock 9; \
+	cxx_bin=$$(command -v '$(CXX)'); \
 	ar_bin=$$(command -v '$(AR)'); \
 	ranlib_bin=$$(command -v '$(RANLIB)'); \
+	if test -f '$(DIPLA_AIGENLIB_BUILD)/CMakeCache.txt' \
+	    && { ! grep -Fxq "CMAKE_CXX_COMPILER:FILEPATH=$$cxx_bin" '$(DIPLA_AIGENLIB_BUILD)/CMakeCache.txt' 2>/dev/null \
+	      || ! grep -Fq 'set(CMAKE_CXX_COMPILER_VERSION "$(_DIPLA_CXX_VER)")' '$(DIPLA_AIGENLIB_BUILD)'/CMakeFiles/*/CMakeCXXCompiler.cmake 2>/dev/null; }; then \
+	  rm -rf '$(DIPLA_AIGENLIB_BUILD)/CMakeCache.txt' '$(DIPLA_AIGENLIB_BUILD)/CMakeFiles'; \
+	fi; \
 	cmake -S modules/dipla_cam/aigenlib -B '$(DIPLA_AIGENLIB_BUILD)' -DCMAKE_BUILD_TYPE=Release \
-	  -DCMAKE_CXX_COMPILER='$(CXX)' \
+	  -DCMAKE_CXX_COMPILER="$$cxx_bin" \
 	  -DCMAKE_AR="$$ar_bin" \
 	  -DCMAKE_RANLIB="$$ranlib_bin" \
-	  -DCMAKE_CXX_FLAGS="$(if $(OUTPUT_SUFFIX),-isystem '$(_DIPLA_CXX_INCLUDE)' $(IMX500_CXXFLAGS))" \
+	  -DCMAKE_CXX_FLAGS="$(if $(OUTPUT_SUFFIX),$(IMX500_CXXFLAGS))" \
 	  -DCMAKE_EXE_LINKER_FLAGS="$(if $(OUTPUT_SUFFIX),-L'$(IMX500_SYSROOT)/usr/lib/$(IMX500_TRIPLET)' -L'$(IMX500_SYSROOT)/lib/$(IMX500_TRIPLET)' $(IMX500_LDFLAGS))"; \
 	cmake --build '$(DIPLA_AIGENLIB_BUILD)'
 
@@ -53,7 +60,7 @@ DIPLA_SOURCES = $(wildcard modules/dipla_cam/*.cpp modules/dipla_cam/*.hpp modul
 	inference_model.c inference_model.h inference_image.c inference_image.h sha256fst.c sha256fst.h jsonbourne.c jsonbourne.h bounded_ini.h version.h)
 
 $(DIPLA_CONFIG_STAMP): FORCE
-	$(call sensoraia-write-stamp,DIPLA_MATH_BACKEND DIPLA_RUNTIME DIPLA_RUNTIME_LIBRARY DIPLACAM_VERSION_HEADER USHER_GIT_SHA IMX500_SYSROOT CC CXX AR RANLIB TARGET_ARCH_FLAGS IMX500_CXXFLAGS IMX500_LDFLAGS)
+	$(call sensoraia-write-stamp,DIPLA_MATH_BACKEND DIPLA_RUNTIME DIPLA_RUNTIME_LIBRARY DIPLACAM_VERSION_HEADER USHER_GIT_SHA IMX500_SYSROOT CC CXX _DIPLA_CC_VER _DIPLA_CXX_VER AR RANLIB TARGET_ARCH_FLAGS IMX500_CXXFLAGS IMX500_LDFLAGS)
 
 diplacam-build: $(DIPLA_OUTPUT)
 
@@ -63,21 +70,36 @@ $(DIPLA_OUTPUT): $(DIPLA_SOURCES) $(DIPLACAM_VERSION_HEADER) $(DIPLA_CONFIG_STAM
 	mkdir -p '$(dir $(DIPLA_BUILD))'; \
 	exec 9>'$(DIPLA_BUILD).lock'; \
 	flock 9; \
+	cc_bin=$$(command -v '$(CC)'); \
+	cxx_bin=$$(command -v '$(CXX)'); \
 	ar_bin=$$(command -v '$(AR)'); \
 	ranlib_bin=$$(command -v '$(RANLIB)'); \
+	stale_compiler=0; \
+	if test -f '$(DIPLA_BUILD)/CMakeCache.txt'; then \
+	  if ! grep -Fxq "CMAKE_C_COMPILER:FILEPATH=$$cc_bin" '$(DIPLA_BUILD)/CMakeCache.txt' 2>/dev/null \
+	      || ! grep -Fxq "CMAKE_CXX_COMPILER:FILEPATH=$$cxx_bin" '$(DIPLA_BUILD)/CMakeCache.txt' 2>/dev/null \
+	      || ! grep -Fq 'set(CMAKE_C_COMPILER_VERSION "$(_DIPLA_CC_VER)")' '$(DIPLA_BUILD)'/CMakeFiles/*/CMakeCCompiler.cmake 2>/dev/null \
+	      || ! grep -Fq 'set(CMAKE_CXX_COMPILER_VERSION "$(_DIPLA_CXX_VER)")' '$(DIPLA_BUILD)'/CMakeFiles/*/CMakeCXXCompiler.cmake 2>/dev/null; then \
+	    stale_compiler=1; \
+	  fi; \
+	fi; \
 	if test ! -f '$(DIPLA_BUILD)/CMakeCache.txt' \
+	    || test "$$stale_compiler" = 1 \
 	    || test modules/dipla_cam/CMakeLists.txt -nt '$(DIPLA_BUILD)/CMakeCache.txt' \
 	    || test modules/dipla_cam/aigenlib/CMakeLists.txt -nt '$(DIPLA_BUILD)/CMakeCache.txt' \
 	    || test '$(DIPLA_CONFIG_STAMP)' -nt '$(DIPLA_BUILD)/CMakeCache.txt'; then \
+	  if test -f '$(DIPLA_BUILD)/CMakeCache.txt' && { test "$$stale_compiler" = 1 || test '$(DIPLA_CONFIG_STAMP)' -nt '$(DIPLA_BUILD)/CMakeCache.txt'; }; then \
+	    rm -rf '$(DIPLA_BUILD)/CMakeCache.txt' '$(DIPLA_BUILD)/CMakeFiles'; \
+	  fi; \
 	  cmake -S modules/dipla_cam -B '$(DIPLA_BUILD)' -DCMAKE_BUILD_TYPE=Release \
 	    -DDIPLA_MATH_BACKEND='$(DIPLA_MATH_BACKEND)' \
 	    -DDIPLACAM_VERSION_HEADER='$(DIPLACAM_VERSION_HEADER)' -DDIPLACAM_GIT_SHA='$(USHER_GIT_SHA)' \
 	    -DONNXRUNTIME_ROOT='$(DIPLA_RUNTIME)' \
 	    -DONNXRUNTIME_LIBRARY='$(DIPLA_RUNTIME_LIBRARY)' \
-	    -DCMAKE_C_COMPILER='$(CC)' \
-	    -DCMAKE_C_FLAGS="$(if $(OUTPUT_SUFFIX),--sysroot='$(IMX500_SYSROOT)' $(TARGET_ARCH_FLAGS))" \
-	    -DCMAKE_CXX_COMPILER='$(CXX)' \
-	    -DCMAKE_CXX_FLAGS="$(if $(OUTPUT_SUFFIX),-isystem '$(_DIPLA_CXX_INCLUDE)' $(IMX500_CXXFLAGS))" \
+	    -DCMAKE_C_COMPILER="$$cc_bin" \
+	    -DCMAKE_C_FLAGS="$(if $(OUTPUT_SUFFIX),$(IMX500_SYSROOT_CFLAGS) $(TARGET_ARCH_FLAGS))" \
+	    -DCMAKE_CXX_COMPILER="$$cxx_bin" \
+	    -DCMAKE_CXX_FLAGS="$(if $(OUTPUT_SUFFIX),$(IMX500_CXXFLAGS))" \
 	    -DCMAKE_AR="$$ar_bin" \
 	    -DCMAKE_RANLIB="$$ranlib_bin" \
 	    -DCMAKE_EXE_LINKER_FLAGS="$(if $(OUTPUT_SUFFIX),-L'$(IMX500_SYSROOT)/usr/lib/$(IMX500_TRIPLET)' -L'$(IMX500_SYSROOT)/lib/$(IMX500_TRIPLET)' $(IMX500_LDFLAGS))"; \

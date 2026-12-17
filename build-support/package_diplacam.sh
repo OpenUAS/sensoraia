@@ -52,8 +52,16 @@ for elf in "$binary" "$runtime_library"; do
   "$readelf_tool" -h "$elf" | grep -Fq "$machine" || { echo "Wrong ELF architecture: $elf" >&2; exit 1; }
   if [[ "$architecture" == aarch64 ]]; then
     latest=$("$readelf_tool" --version-info "$elf" | sed -n 's/.*Name: GLIBC_\([0-9.]*\).*/\1/p' | sort -V | tail -n 1)
-    [[ "$(printf '%s\n' 2.41 "$latest" | sort -V | tail -n 1)" == 2.41 ]] || {
+    [[ -z "$latest" || "$(printf '%s\n' 2.41 "$latest" | sort -V | tail -n 1)" == 2.41 ]] || {
       echo "Not Trixie-compatible: $elf needs GLIBC_$latest" >&2; exit 1;
+    }
+    latest_glibcxx=$("$readelf_tool" --version-info "$elf" | sed -n 's/.*Name: GLIBCXX_\([0-9.]*\).*/\1/p' | sort -V | tail -n 1)
+    [[ -z "$latest_glibcxx" || "$(printf '%s\n' 3.4.33 "$latest_glibcxx" | sort -V | tail -n 1)" == 3.4.33 ]] || {
+      echo "Not Trixie-compatible: $elf needs GLIBCXX_$latest_glibcxx" >&2; exit 1;
+    }
+    latest_cxxabi=$("$readelf_tool" --version-info "$elf" | sed -n 's/.*Name: CXXABI_\(1\.3\.[0-9]*\).*/\1/p' | sort -V | tail -n 1)
+    [[ -z "$latest_cxxabi" || "$(printf '%s\n' 1.3.15 "$latest_cxxabi" | sort -V | tail -n 1)" == 1.3.15 ]] || {
+      echo "Not Trixie-compatible: $elf needs CXXABI_$latest_cxxabi" >&2; exit 1;
     }
   fi
 done
@@ -62,7 +70,13 @@ install -D -m 0755 "$runtime_library" "$temporary/bin/libonnxruntime.so.1.31.0"
 "$strip_tool" --strip-unneeded "$temporary/bin/diplacam" "$temporary/bin/libonnxruntime.so.1.31.0"
 bash "$root/build-support/package_models.sh" --package "$temporary" --application diplacam \
   --settings "${DIPLA_SETTINGS:-$root/modules/dipla_cam/diplacam_settings.ini}" \
-  --worker-config "${DIPLA_WORKER_CONFIG:-$root/modules/dipla_cam/diplacam-example.ini}"
+  --worker-config "${DIPLA_WORKER_CONFIG:-$root/modules/dipla_cam/diplacam-cyberzoo.ini}"
+sed 's|^field=.*|field=share/diplacam/field.csv|' "$root/modules/dipla_cam/diplacam-cyberzoo.ini" \
+  > "$temporary/share/diplacam/diplacam-cyberzoo.ini"
+sed 's|^field=.*|field=share/diplacam/field.csv|' "$root/modules/dipla_cam/diplacam-example.ini" \
+  > "$temporary/share/diplacam/diplacam-outdoor.ini"
+chmod 0644 "$temporary/share/diplacam/diplacam-cyberzoo.ini" "$temporary/share/diplacam/diplacam-outdoor.ini"
+install -m 0644 "$root/modules/dipla_cam/new_1200_deploy.json" "$temporary/share/diplacam/models/new_1200_deploy.json"
 install -m 0644 "$field" "$temporary/share/diplacam/field.csv"
 printf '%s\n' "$backend" > "$temporary/share/diplacam/math-backend.txt"
 for name in LICENSE ThirdPartyNotices.txt Privacy.md VERSION_NUMBER GIT_COMMIT_ID; do

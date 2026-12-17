@@ -25,6 +25,7 @@ find_package(Threads REQUIRED)
 set(DIPLA_JSON_READER_DEPTH_LIMIT 16)
 # Headers and runtime binary are separate inputs: ARM64 may use a suffixed
 # runtime staged by the root build while headers remain under the target SDK.
+set(ONNXRUNTIME_ROOT "" CACHE PATH "Target architecture's ONNX Runtime root")
 set(ONNXRUNTIME_LIBRARY "${ONNXRUNTIME_ROOT}/lib/libonnxruntime.so.1.31.0"
   CACHE FILEPATH "Target architecture's ONNX Runtime shared library")
 if(NOT EXISTS "${ONNXRUNTIME_LIBRARY}")

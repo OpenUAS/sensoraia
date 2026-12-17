@@ -22,6 +22,9 @@ bin/diplacam --help
 - **Paparazzi Center simulation:** Run `./kickstart.sh`, select aircraft
   `Bebop_DIPLACAM` (`nps` target), click **Build**, and execute session
   **Sensoraia Diplacam NPS**.
-- **MORA deployment:** Set `CAMERA = diplacam` in `camera.conf` (or run
-  `make mora-deploy CAMERA=diplacam`, or `make mora-deploy MORA_PROFILE=diplacam`
-  for a Diplacam-only image).
+- **MORA deployment:** Set `CAMERA = diplacam` in `camera.conf` and run
+  `make mora-deploy MORA_SSH_TARGET=air@theatre.local` for the full suite, or
+  `make mora-deploy MORA_PROFILE=diplacam MORA_SSH_TARGET=air@theatre.local`
+  for a fast Diplacam-only image (defaults to `diplacam-cyberzoo.ini`; pass
+  `DIPLA_WORKER_CONFIG="$PWD/modules/dipla_cam/diplacam-example.ini"` for the
+  100 m outdoor profile).

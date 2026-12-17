@@ -1,0 +1,1829 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "https://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html lang="en-US" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; connect-src 'self'; font-src 'self' data:; img-src 'self' data:; media-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; manifest-src 'self'; form-action 'self'" http-equiv="Content-Security-Policy"/>
+<meta content="no-referrer" name="referrer"/>
+<meta content="text/xhtml;charset=utf-8" http-equiv="Content-Type"/>
+<meta content="IE=11" http-equiv="X-UA-Compatible"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Sensoraia API: modules/dipla_cam/dipla_planner.cpp File Reference</title>
+<link href="tabs.css" rel="stylesheet" type="text/css"/>
+<script src="jquery.js" type="text/javascript"></script>
+<script src="dynsections.js" type="text/javascript"></script>
+<script src="clipboard.js" type="text/javascript"></script>
+<link href="navtree.css" rel="stylesheet" type="text/css"/>
+<script src="navtreedata.js" type="text/javascript"></script>
+<script src="navtree.js" type="text/javascript"></script>
+<script src="cookie.js" type="text/javascript"></script>
+<link href="search/search.css" rel="stylesheet" type="text/css"/>
+<script src="search/searchdata.js" type="text/javascript"></script>
+<script src="search/search.js" type="text/javascript"></script>
+<link href="doxygen.css" rel="stylesheet" type="text/css"/>
+<link href="doxygen-theme.css" rel="stylesheet" type="text/css"/>
+<link href="../assets/material/doxygen-shell.css" rel="stylesheet"/></head>
+<body class="sensoraia-api-page" data-md-component="container">
+<div id="top"><div class="js" data-md-color-accent="custom" data-md-color-primary="custom" data-md-color-scheme="default" dir="ltr" id="sensoraia-api-header"><input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/><input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/><label class="md-overlay" for="__drawer"></label><div data-md-component="announce">
+</div><header class="md-header" data-md-component="header">
+<nav aria-label="Header" class="md-header__inner md-grid">
+<a aria-label="Sensoraia" class="md-header__button md-logo" data-md-component="logo" href="../index.html" title="Sensoraia">
+<img alt="Sensoraia" class="ou-brand__logo" height="264" src="../assets/source/docs/images/sensoraia-logo-on-dark.png" width="400"/>
+</a>
+<label class="md-header__button md-icon" for="__drawer">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+</label>
+<div class="md-header__title" data-md-component="header-title">
+<div class="md-header__ellipsis">
+<div class="md-header__topic">
+<span class="md-ellipsis">
+            Sensoraia
+          </span>
+</div>
+<div class="md-header__topic" data-md-component="header-topic">API</div>
+</div>
+</div>
+<label class="md-header__button md-icon" for="__search">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+</label>
+<div class="md-search" data-md-component="search" role="dialog">
+<label class="md-search__overlay" for="__search"></label>
+<div class="md-search__inner" role="search">
+<form class="md-search__form" name="search">
+<input aria-label="Search" autocapitalize="off" autocomplete="off" autocorrect="off" class="md-search__input" data-md-component="search-query" name="query" placeholder="Search" required="" spellcheck="false" type="text"/>
+<label class="md-search__icon md-icon" for="__search">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+</label>
+<nav aria-label="Search" class="md-search__options">
+<button aria-label="Clear" class="md-search__icon md-icon" tabindex="-1" title="Clear" type="reset">
+<svg viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+</button>
+</nav>
+<div class="md-search__suggest" data-md-component="search-suggest"></div>
+</form>
+<div class="md-search__output">
+<div class="md-search__scrollwrap" data-md-scrollfix="" tabindex="0">
+<div class="md-search-result" data-md-component="search-result">
+<div class="md-search-result__meta">
+            Initializing search
+          </div>
+<ol class="md-search-result__list" role="presentation"></ol>
+</div>
+</div>
+</div>
+</div>
+</div>
+</nav>
+</header><div class="md-dialog" data-md-component="dialog">
+<div class="md-dialog__inner md-typeset"></div>
+</div><div class="md-container"><nav aria-label="Tabs" class="md-tabs" data-md-component="tabs">
+<div class="md-grid">
+<ul class="md-tabs__list">
+<li class="md-tabs__item">
+<a class="md-tabs__link" href="../index.html">
+          
+  
+  
+  About Sensoraia
+
+        </a>
+</li>
+<li class="md-tabs__item">
+<a class="md-tabs__link" href="../getting-started.html">
+          
+  
+  
+  Get Going
+
+        </a>
+</li>
+<li class="md-tabs__item">
+<a class="md-tabs__link" href="../raspberry-pi-ai-camera.html">
+          
+  
+  
+  Use Your Sensors
+
+        </a>
+</li>
+<li class="md-tabs__item">
+<a class="md-tabs__link" href="../autopilot-integration.html">
+          
+  
+  
+  Simulation &amp; Mapping
+
+        </a>
+</li>
+<li class="md-tabs__item">
+<a class="md-tabs__link" href="../camera-control.html">
+          
+  
+  
+  Reference
+
+        </a>
+</li>
+<li class="md-tabs__item md-tabs__item--active">
+<a class="md-tabs__link" href="../api/index.html">
+          
+  
+  
+  API
+
+        </a>
+</li>
+</ul>
+</div>
+</nav><section aria-labelledby="ou-title" class="ou-stage">
+<picture>
+<source media="(max-width: 1100px)" srcset="../assets/source/docs/images/doxygen-source-illustration-mobile.png"/>
+<img alt="Illustrated C/C++ source sheets, symbol index, API relationship graph, compiler console and debug trace" class="ou-stage__image" fetchpriority="high" height="1000" src="../assets/source/docs/images/doxygen-source-illustration.png" width="3200"/>
+</picture>
+<div class="ou-stage__content">
+<p class="ou-eyebrow">LIVE AI / FLEXIBLE SENSING / FLIGHT CONTEXT</p>
+<h1 id="ou-title">Sensoraia API</h1>
+<p class="ou-stage__intro">Live AI and sensing, connected to the flight.<br/>See, listen, inspect and return supported results while airborne.</p>
+</div>
+</section><div class="md-grid"><div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+<div class="md-sidebar__scrollwrap">
+<div class="md-sidebar__inner">
+<nav aria-label="Navigation" class="md-nav md-nav--primary md-nav--lifted" data-md-level="0">
+<label class="md-nav__title" for="__drawer">
+<a aria-label="Sensoraia" class="md-nav__button md-logo" data-md-component="logo" href="../index.html" title="Sensoraia">
+<img alt="Sensoraia" class="ou-brand__logo" height="264" src="../assets/source/docs/images/sensoraia-logo-on-dark.png" width="400"/>
+</a>
+    Sensoraia
+  </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_1" type="checkbox"/>
+<label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+<span class="md-ellipsis">
+    
+  
+    About Sensoraia
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_1_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_1">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    About Sensoraia
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../index.html">
+<span class="md-ellipsis">
+    
+  
+    About Sensoraia
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--section md-nav__item--nested">
+<input checked="" class="md-nav__toggle md-toggle" id="__nav_2" type="checkbox"/>
+<label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+<span class="md-ellipsis">
+    
+  
+    Get Going
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="true" aria-labelledby="__nav_2_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_2">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    Get Going
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<input class="md-nav__toggle md-toggle" id="__toc" type="checkbox"/>
+<label class="md-nav__link" for="__toc">
+<span class="md-ellipsis">
+    
+  
+    Install &amp; Get Started
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<a class="md-nav__link" href="../getting-started.html">
+<span class="md-ellipsis">
+    
+  
+    Install &amp; Get Started
+  
+
+    
+  </span>
+</a>
+<nav aria-label="Table of contents" class="md-nav md-nav--secondary">
+<label class="md-nav__title" for="__toc">
+<span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+<ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#fresh-clone-quick-reference">
+<span class="md-ellipsis">
+      
+        Fresh-Clone Quick Reference
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#before-you-start">
+<span class="md-ellipsis">
+      
+        Before You Start
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#build-on-your-pc">
+<span class="md-ellipsis">
+      
+        Build On Your PC
+      
+    </span>
+</a>
+<nav aria-label="Build On Your PC" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#1-prepare-the-source-checkout">
+<span class="md-ellipsis">
+      
+        1. Prepare The Source Checkout
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#2-install-pc-dependencies">
+<span class="md-ellipsis">
+      
+        2. Install PC Dependencies
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#3-build-native-and-arm64-applications">
+<span class="md-ellipsis">
+      
+        3. Build Native And ARM64 Applications
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#try-it-without-hardware">
+<span class="md-ellipsis">
+      
+        Try It Without Hardware
+      
+    </span>
+</a>
+<nav aria-label="Try It Without Hardware" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#fly-a-full-simulation-in-paparazzi-center">
+<span class="md-ellipsis">
+      
+        Fly A Full Simulation In Paparazzi Center
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#start-standalone-local-usher">
+<span class="md-ellipsis">
+      
+        Start Standalone Local USHER
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#connect-a-simulated-aircraft">
+<span class="md-ellipsis">
+      
+        Connect A Simulated Aircraft
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#try-the-real-board-on-your-desk">
+<span class="md-ellipsis">
+      
+        Try The Real Board On Your Desk
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#prepare-the-reference-pi-board">
+<span class="md-ellipsis">
+      
+        Prepare The Reference Pi Board
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#deploy-to-mora">
+<span class="md-ellipsis">
+      
+        Deploy To MORA
+      
+    </span>
+</a>
+<nav aria-label="Deploy To MORA" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#1-choose-your-camera-and-package-profile">
+<span class="md-ellipsis">
+      
+        1. Choose Your Camera And Package Profile
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#2-deploy-and-activate-make-mora-deploy">
+<span class="md-ellipsis">
+      
+        2. Deploy And Activate (make mora-deploy)
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#3-hands-free-or-interactive-sudo-on-mora">
+<span class="md-ellipsis">
+      
+        3. Hands-Free Or Interactive sudo On MORA
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#4-confirm-the-installed-release">
+<span class="md-ellipsis">
+      
+        4. Confirm The Installed Release
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#choose-your-next-guide">
+<span class="md-ellipsis">
+      
+        Choose Your Next Guide
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../getting-started.html#if-something-stops">
+<span class="md-ellipsis">
+      
+        If Something Stops
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../glossary.html">
+<span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../setup-os-rpi-zero-2w.html">
+<span class="md-ellipsis">
+    
+  
+    Pi Zero 2 W Setup
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../usher-camera-pipeline.html">
+<span class="md-ellipsis">
+    
+  
+    Capture &amp; Results
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_3" type="checkbox"/>
+<label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+<span class="md-ellipsis">
+    
+  
+    Use Your Sensors
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_3_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_3">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    Use Your Sensors
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../raspberry-pi-ai-camera.html">
+<span class="md-ellipsis">
+    
+  
+    AI Camera (IMX500)
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chdkbridge.html">
+<span class="md-ellipsis">
+    
+  
+    CHDKbridge
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../lwircam.html">
+<span class="md-ellipsis">
+    
+  
+    LWIRcam
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../lwir-calibration.html">
+<span class="md-ellipsis">
+    
+  
+    LWIR Calibration
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../spottercam.html">
+<span class="md-ellipsis">
+    
+  
+    Spottercam
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../earcam-loudest-spot-explained.html">
+<span class="md-ellipsis">
+    
+  
+    EARcam Guide
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chemical-vapors-and-emissions.html">
+<span class="md-ellipsis">
+    
+  
+    Vapors &amp; Emissions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../loom-cam.html">
+<span class="md-ellipsis">
+    
+  
+    LOOM_cam / Visual Return
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_4" type="checkbox"/>
+<label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+<span class="md-ellipsis">
+    
+  
+    Simulation &amp; Mapping
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_4_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_4">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    Simulation &amp; Mapping
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../autopilot-integration.html">
+<span class="md-ellipsis">
+    
+  
+    Autopilot Integration
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../desk-test.html">
+<span class="md-ellipsis">
+    
+  
+    FTDI Desk Test
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../mimic.html">
+<span class="md-ellipsis">
+    
+  
+    MIMIC / Map Photos
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../camera-lens.html">
+<span class="md-ellipsis">
+    
+  
+    Lens / Shutter
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../pangea.html">
+<span class="md-ellipsis">
+    
+  
+    PANGEA / Photo Maps
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../diplacam.html">
+<span class="md-ellipsis">
+    
+  
+    Diplacam / XY Planning
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_5" type="checkbox"/>
+<label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+<span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_5_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_5">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../camera-control.html">
+<span class="md-ellipsis">
+    
+  
+    Camera Commands
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../camera-speedtest.html">
+<span class="md-ellipsis">
+    
+  
+    Camera Speed Test
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../exif.html">
+<span class="md-ellipsis">
+    
+  
+    Image Metadata &amp; Timing
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../onnxruntime.html">
+<span class="md-ellipsis">
+    
+  
+    AI Models
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_6" type="checkbox"/>
+<label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+<span class="md-ellipsis">
+    
+  
+    API
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_6_label" class="md-nav" data-md-level="1">
+<label class="md-nav__title" for="__nav_6">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    API
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_6_1" type="checkbox"/>
+<label class="md-nav__link" for="__nav_6_1" id="__nav_6_1_label" tabindex="0">
+<span class="md-ellipsis">
+    
+  
+    Complete Sensoraia API
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_6_1_label" class="md-nav" data-md-level="2">
+<label class="md-nav__title" for="__nav_6_1">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    Complete Sensoraia API
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/index.html">
+<span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/topics.html">
+<span class="md-ellipsis">
+    
+  
+    Topics
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/files.html">
+<span class="md-ellipsis">
+    
+  
+    Files
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/annotated.html">
+<span class="md-ellipsis">
+    
+  
+    Data Structures
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/classes.html">
+<span class="md-ellipsis">
+    
+  
+    Type Index
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/hierarchy.html">
+<span class="md-ellipsis">
+    
+  
+    Type Hierarchy
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/inherits.html">
+<span class="md-ellipsis">
+    
+  
+    Graphical Hierarchy
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/functions.html">
+<span class="md-ellipsis">
+    
+  
+    All Members
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/functions_func.html">
+<span class="md-ellipsis">
+    
+  
+    Member Functions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/functions_vars.html">
+<span class="md-ellipsis">
+    
+  
+    Member Variables
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/functions_type.html">
+<span class="md-ellipsis">
+    
+  
+    Member Types
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/functions_enum.html">
+<span class="md-ellipsis">
+    
+  
+    Member Enumerations
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/functions_rela.html">
+<span class="md-ellipsis">
+    
+  
+    Related Symbols
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/globals.html">
+<span class="md-ellipsis">
+    
+  
+    All Global Symbols
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/globals_func.html">
+<span class="md-ellipsis">
+    
+  
+    Functions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/globals_vars.html">
+<span class="md-ellipsis">
+    
+  
+    Variables
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/globals_type.html">
+<span class="md-ellipsis">
+    
+  
+    Type Definitions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/globals_enum.html">
+<span class="md-ellipsis">
+    
+  
+    Enumerations
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/globals_eval.html">
+<span class="md-ellipsis">
+    
+  
+    Enumeration Values
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/globals_defs.html">
+<span class="md-ellipsis">
+    
+  
+    Macros
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/namespaces.html">
+<span class="md-ellipsis">
+    
+  
+    Namespaces
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/namespacemembers.html">
+<span class="md-ellipsis">
+    
+  
+    Namespace Members
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/namespacemembers_func.html">
+<span class="md-ellipsis">
+    
+  
+    Namespace Functions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/namespacemembers_vars.html">
+<span class="md-ellipsis">
+    
+  
+    Namespace Variables
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/namespacemembers_type.html">
+<span class="md-ellipsis">
+    
+  
+    Namespace Types
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/namespacemembers_enum.html">
+<span class="md-ellipsis">
+    
+  
+    Namespace Enumerations
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_6_2" type="checkbox"/>
+<label class="md-nav__link" for="__nav_6_2" id="__nav_6_2_label" tabindex="0">
+<span class="md-ellipsis">
+    
+  
+    Diplacam API
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_6_2_label" class="md-nav" data-md-level="2">
+<label class="md-nav__title" for="__nav_6_2">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    Diplacam API
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/index.html">
+<span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/pages.html">
+<span class="md-ellipsis">
+    
+  
+    Related Pages
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/files.html">
+<span class="md-ellipsis">
+    
+  
+    Files
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/annotated.html">
+<span class="md-ellipsis">
+    
+  
+    Data Structures
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/classes.html">
+<span class="md-ellipsis">
+    
+  
+    Type Index
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/hierarchy.html">
+<span class="md-ellipsis">
+    
+  
+    Type Hierarchy
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/functions.html">
+<span class="md-ellipsis">
+    
+  
+    All Members
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/functions_func.html">
+<span class="md-ellipsis">
+    
+  
+    Member Functions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/functions_vars.html">
+<span class="md-ellipsis">
+    
+  
+    Member Variables
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/functions_type.html">
+<span class="md-ellipsis">
+    
+  
+    Member Types
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/globals.html">
+<span class="md-ellipsis">
+    
+  
+    All Global Symbols
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/globals_func.html">
+<span class="md-ellipsis">
+    
+  
+    Functions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/globals_vars.html">
+<span class="md-ellipsis">
+    
+  
+    Variables
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/globals_defs.html">
+<span class="md-ellipsis">
+    
+  
+    Macros
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/namespaces.html">
+<span class="md-ellipsis">
+    
+  
+    Namespaces
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/namespacemembers.html">
+<span class="md-ellipsis">
+    
+  
+    Namespace Members
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/namespacemembers_func.html">
+<span class="md-ellipsis">
+    
+  
+    Namespace Functions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/namespacemembers_vars.html">
+<span class="md-ellipsis">
+    
+  
+    Namespace Variables
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/namespacemembers_type.html">
+<span class="md-ellipsis">
+    
+  
+    Namespace Types
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../api/diplacam/namespacemembers_enum.html">
+<span class="md-ellipsis">
+    
+  
+    Namespace Enumerations
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item md-nav__item--nested">
+<input class="md-nav__toggle md-toggle" id="__nav_6_3" type="checkbox"/>
+<label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
+<span class="md-ellipsis">
+    
+  
+    CHDKbridge API
+  
+
+    
+  </span>
+<span class="md-nav__icon md-icon"></span>
+</label>
+<nav aria-expanded="false" aria-labelledby="__nav_6_3_label" class="md-nav" data-md-level="2">
+<label class="md-nav__title" for="__nav_6_3">
+<span class="md-nav__icon md-icon"></span>
+            
+  
+    CHDKbridge API
+  
+
+          </label>
+<ul class="md-nav__list" data-md-scrollfix="">
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chdkbridge/api/html/index.html">
+<span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chdkbridge/api/html/files.html">
+<span class="md-ellipsis">
+    
+  
+    Files
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chdkbridge/api/html/annotated.html">
+<span class="md-ellipsis">
+    
+  
+    Data Structures
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chdkbridge/api/html/classes.html">
+<span class="md-ellipsis">
+    
+  
+    Type Index
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chdkbridge/api/html/functions.html">
+<span class="md-ellipsis">
+    
+  
+    All Members
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chdkbridge/api/html/functions_vars.html">
+<span class="md-ellipsis">
+    
+  
+    Member Variables
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chdkbridge/api/html/globals.html">
+<span class="md-ellipsis">
+    
+  
+    All Global Symbols
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chdkbridge/api/html/globals_func.html">
+<span class="md-ellipsis">
+    
+  
+    Functions
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chdkbridge/api/html/globals_vars.html">
+<span class="md-ellipsis">
+    
+  
+    Variables
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chdkbridge/api/html/globals_enum.html">
+<span class="md-ellipsis">
+    
+  
+    Enumerations
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chdkbridge/api/html/globals_eval.html">
+<span class="md-ellipsis">
+    
+  
+    Enumeration Values
+  
+
+    
+  </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="../chdkbridge/api/html/globals_defs.html">
+<span class="md-ellipsis">
+    
+  
+    Macros
+  
+
+    
+  </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+</ul>
+</nav>
+</li>
+</ul>
+</nav>
+</div>
+</div>
+</div></div></div></div><!-- do not remove this div, it is closed by doxygen! -->
+<!-- end header part -->
+<!-- Generated by Doxygen 1.15.0 -->
+<script type="text/javascript">
+var searchBox = new SearchBox("searchBox", "search/",'.html');
+</script>
+<script type="text/javascript">
+$(function() { codefold.init(); });
+</script>
+<script src="menudata.js" type="text/javascript"></script>
+<script src="menu.js" type="text/javascript"></script>
+<script type="text/javascript">
+$(function() {
+  initMenu('',true,false,'search.php','Search',true);
+  $(function() { init_search(); });
+});
+</script>
+<div id="main-nav"></div>
+</div><!-- top -->
+<div class="ui-resizable side-nav-resizable" id="side-nav">
+<div id="nav-tree">
+<div id="nav-tree-contents">
+<div class="sync" id="nav-sync"></div>
+</div>
+</div>
+<div class="ui-resizable-handle" id="splitbar" style="-moz-user-select:none;">
+</div>
+</div>
+<script type="text/javascript">
+$(function(){initNavTree('dipla__planner_8cpp.html','',''); });
+</script>
+<div id="container">
+<main data-md-component="main"><div class="md-main__inner" data-md-component="content" id="doc-content">
+<!-- window showing the filter options -->
+<div id="MSearchSelectWindow" onkeydown="return searchBox.OnSearchSelectKey(event)" onmouseout="return searchBox.OnSearchSelectHide()" onmouseover="return searchBox.OnSearchSelectShow()">
+</div>
+<!-- iframe showing the search results (closed by default) -->
+<div id="MSearchResultsWindow">
+<div id="MSearchResults">
+<div class="SRPage">
+<div id="SRIndex">
+<div id="SRResults"></div>
+<div class="SRStatus" id="Loading">Loading...</div>
+<div class="SRStatus" id="Searching">Searching...</div>
+<div class="SRStatus" id="NoMatches">No Matches</div>
+</div>
+</div>
+</div>
+</div>
+<div class="header">
+<div class="headertitle"><div class="title">dipla_planner.cpp File Reference</div></div>
+</div><!--header-->
+<div class="contents">
+<p>Turn a synthetic survey's GP belief into eight model or comparison points.  
+<a href="#details">More...</a></p>
+<div class="textblock"><code>#include "<a class="el" href="dipla__planner_8hpp_source.html">dipla_planner.hpp</a>"</code><br/>
+<code>#include &lt;chrono&gt;</code><br/>
+<code>#include "<a class="el" href="dipla__gp__belief__planner_8hpp_source.html">dipla_gp_belief_planner.hpp</a>"</code><br/>
+<code>#include &lt;<a class="el" href="jsonbourne_8h_source.html">jsonbourne.h</a>&gt;</code><br/>
+<code>#include "<a class="el" href="onnx__runtime_8h_source.html">../../src/onnx_runtime.h</a>"</code><br/>
+<code>#include "<a class="el" href="onnx__session_8h_source.html">../../src/onnx_session.h</a>"</code><br/>
+<code>#include "<a class="el" href="inference__model_8h_source.html">../../src/inference_model.h</a>"</code><br/>
+<code>#include "<a class="el" href="bounded__ini_8h_source.html">../../src/bounded_ini.h</a>"</code><br/>
+<code>#include &lt;algorithm&gt;</code><br/>
+<code>#include &lt;charconv&gt;</code><br/>
+<code>#include &lt;cmath&gt;</code><br/>
+<code>#include &lt;cstddef&gt;</code><br/>
+<code>#include &lt;filesystem&gt;</code><br/>
+<code>#include &lt;fstream&gt;</code><br/>
+<code>#include &lt;limits&gt;</code><br/>
+<code>#include &lt;sstream&gt;</code><br/>
+<code>#include &lt;stdexcept&gt;</code><br/>
+<code>#include &lt;string_view&gt;</code><br/>
+<code>#include &lt;vector&gt;</code><br/>
+</div><div class="textblock"><div class="dynheader">
+Include dependency graph for dipla_planner.cpp:</div>
+<div class="dyncontent">
+<div class="center"><img alt="" border="0" loading="lazy" src="dipla__planner_8cpp__incl.png" usemap="#amodules_2dipla__cam_2dipla__planner_8cpp"/></div>
+<map id="amodules_2dipla__cam_2dipla__planner_8cpp" name="amodules_2dipla__cam_2dipla__planner_8cpp">
+<area alt="" coords="2672,36,2666,26,2649,18,2624,11,2591,7,2555,5,2520,7,2487,11,2461,18,2445,26,2439,36,2445,45,2461,53,2487,60,2520,64,2555,66,2591,64,2624,60,2649,53,2666,45" shape="poly" title="Turn a synthetic survey's GP belief into eight model or comparison points."/>
+<area alt="" coords="1575,241,1570,235,1558,230,1539,226,1515,223,1489,222,1462,223,1438,226,1419,230,1407,235,1403,241,1407,247,1419,252,1438,256,1462,259,1489,260,1515,259,1539,256,1558,252,1570,247" href="dipla__planner_8hpp.html" shape="poly" title="Public planning, synthetic-survey, and comparison APIs for Diplacam."/>
+<area alt="" coords="2466,54,1567,227,1566,222,2460,55" shape="poly" title=" "/>
+<area alt="" coords="1796,412,1794,406,1788,401,1779,397,1768,394,1755,393,1743,394,1732,397,1723,401,1717,406,1715,412,1717,418,1723,423,1732,428,1743,430,1755,431,1768,430,1779,428,1788,423,1794,418" shape="poly" title=" "/>
+<area alt="" coords="2438,40,2135,59,1946,77,1750,102,1562,137,1475,158,1396,182,1325,209,1265,239,1218,272,1184,309,1158,342,1142,361,1139,364,1140,365,1160,366,1296,367,1425,374,1604,391,1704,405,1699,405,1603,396,1425,379,1296,372,1159,371,1137,369,1134,364,1137,357,1154,339,1180,306,1214,268,1263,234,1323,204,1394,177,1474,153,1561,131,1749,97,1945,72,2135,54,2443,39" shape="poly" title=" "/>
+<area alt="" coords="2779,144,2777,138,2771,133,2762,129,2750,126,2737,125,2724,126,2712,129,2702,133,2696,138,2694,144,2696,150,2702,155,2712,159,2724,162,2737,163,2750,162,2762,159,2771,155,2777,150" shape="poly" title=" "/>
+<area alt="" coords="2602,61,2701,121,2696,120,2601,66" shape="poly" title=" "/>
+<area alt="" coords="2426,144,2419,138,2401,133,2373,129,2337,126,2298,125,2259,126,2223,129,2195,133,2177,138,2171,144,2177,150,2195,155,2223,159,2259,162,2298,163,2337,162,2373,159,2401,155,2419,150" href="dipla__gp__belief__planner_8hpp.html" shape="poly" title="Native finite-grid GP sensor model and trajectory-planning API."/>
+<area alt="" coords="2498,61,2354,122,2353,117,2492,62" shape="poly" title=" "/>
+<area alt="" coords="2881,412,2879,406,2872,401,2862,397,2849,394,2835,393,2821,394,2809,397,2799,401,2792,406,2790,412,2792,418,2799,423,2809,428,2821,430,2835,431,2849,430,2862,428,2872,423,2879,418" shape="poly" title=" "/>
+<area alt="" coords="2589,63,2640,112,2662,142,2684,172,2707,193,2729,209,2771,232,2808,259,2825,279,2841,307,2848,343,2845,380,2841,377,2843,344,2836,309,2821,282,2805,263,2768,237,2726,214,2703,198,2680,176,2658,146,2636,115,2588,68" shape="poly" title=" "/>
+<area alt="" coords="2557,327,2555,321,2547,315,2536,311,2521,309,2505,308,2489,309,2474,311,2462,315,2455,321,2452,327,2455,332,2462,338,2474,342,2489,345,2505,345,2521,345,2536,342,2547,338,2555,332" shape="poly" title=" "/>
+<area alt="" coords="2550,64,2539,114,2511,295,2507,291,2534,113,2546,68" shape="poly" title=" "/>
+<area alt="" coords="2663,327,2661,321,2655,315,2646,311,2635,309,2622,308,2610,309,2598,311,2589,315,2584,321,2582,327,2584,332,2589,338,2598,342,2610,345,2622,345,2635,345,2646,342,2655,338,2661,332" shape="poly" title=" "/>
+<area alt="" coords="2558,64,2567,154,2576,207,2590,259,2606,296,2601,294,2585,261,2571,208,2562,154,2555,68" shape="poly" title=" "/>
+<area alt="" coords="2797,327,2795,321,2787,315,2775,311,2759,309,2742,308,2725,309,2710,311,2697,315,2689,321,2687,327,2689,332,2697,338,2710,342,2725,345,2742,345,2759,345,2775,342,2787,338,2795,332" shape="poly" title=" "/>
+<area alt="" coords="2573,63,2640,173,2723,297,2718,295,2636,175,2571,68" shape="poly" title=" "/>
+<area alt="" coords="140,327,137,321,127,315,112,311,94,309,73,308,52,309,33,311,18,315,9,321,5,327,9,332,18,338,33,342,52,345,73,345,94,345,112,342,127,338,137,332" href="jsonbourne_8h.html" shape="poly" title="JSON reader, writer and DOM utilities for Linux C11 with a C++11-compatible API."/>
+<area alt="" coords="2436,37,1959,41,1306,51,982,61,696,74,475,93,398,104,347,116,308,133,270,154,200,203,142,255,100,298,96,295,139,251,197,199,267,149,306,128,345,111,397,98,475,87,696,69,982,55,1306,46,1959,36,2441,36" shape="poly" title=" "/>
+<area alt="" coords="735,327,730,321,714,315,690,311,659,309,625,308,591,309,560,311,535,315,520,321,514,327,520,332,535,338,560,342,591,345,625,345,659,345,690,342,714,338,730,332" href="onnx__runtime_8h.html" shape="poly" title="Process-wide runtime ownership shared by independent model sessions."/>
+<area alt="" coords="2436,37,2129,42,1728,52,1524,62,1335,75,1173,93,1051,116,993,134,936,155,827,206,734,259,664,302,662,297,731,254,825,202,934,151,992,129,1049,111,1172,88,1334,70,1524,57,1728,47,2129,37,2441,36" shape="poly" title=" "/>
+<area alt="" coords="389,327,383,321,367,315,343,311,311,309,277,308,242,309,211,311,186,315,170,321,165,327,170,332,186,338,211,342,242,345,277,345,311,345,343,342,367,338,383,332" href="onnx__session_8h.html" shape="poly" title="Bounded tensor bindings and cooperative execution policy, independent of CAM semantics."/>
+<area alt="" coords="2437,39,1995,49,1397,63,841,85,639,100,568,108,520,116,452,133,398,149,374,160,351,175,328,196,304,224,287,257,280,293,276,290,282,255,300,221,325,192,348,171,372,155,396,144,450,127,519,111,567,102,638,94,841,80,1397,58,1995,43,2442,38" shape="poly" title=" "/>
+<area alt="" coords="702,144,698,135,686,126,667,119,643,115,617,114,590,115,567,119,548,126,536,135,532,144,536,153,548,162,567,168,590,173,617,174,643,173,667,168,686,162,698,153" href="inference__model_8h.html" shape="poly" title="Integrity-checked model contracts and independently owned tensor workspaces."/>
+<area alt="" coords="2437,39,2160,49,1767,63,1314,85,854,116,711,132,710,127,854,111,1314,79,1767,57,2159,44,2442,39" shape="poly" title=" "/>
+<area alt="" coords="1087,327,1084,321,1073,315,1058,311,1038,309,1015,308,993,309,973,311,957,315,947,321,944,327,947,332,957,338,973,342,993,345,1015,345,1038,345,1058,342,1073,338,1084,332" href="bounded__ini_8h.html" shape="poly" title="Allocation-free flat key=value mechanics; callers own schemas and storage."/>
+<area alt="" coords="2436,36,2109,40,1691,49,1490,58,1315,72,1182,91,1136,103,1108,116,1087,133,1071,154,1045,202,1030,251,1021,294,1017,291,1025,249,1040,199,1066,151,1084,129,1105,111,1134,98,1181,86,1314,67,1489,53,1691,43,2109,34,2442,36" shape="poly" title=" "/>
+<area alt="" coords="2908,144,2905,138,2898,133,2886,129,2872,126,2855,125,2839,126,2825,129,2813,133,2805,138,2803,144,2805,150,2813,155,2825,159,2839,162,2855,163,2872,162,2886,159,2898,155,2905,150" shape="poly" title=" "/>
+<area alt="" coords="2631,56,2792,111,2814,122,2809,121,2790,116,2630,62" shape="poly" title=" "/>
+<area alt="" coords="3048,144,3045,138,3037,133,3024,129,3008,126,2990,125,2972,126,2956,129,2944,133,2935,138,2933,144,2935,150,2944,155,2956,159,2972,162,2990,163,3008,162,3024,159,3037,155,3045,150" shape="poly" title=" "/>
+<area alt="" coords="2653,50,2781,75,2920,111,2946,122,2941,122,2919,116,2780,80,2653,55" shape="poly" title=" "/>
+<area alt="" coords="3164,144,3162,138,3155,133,3145,129,3132,126,3118,125,3104,126,3091,129,3081,133,3074,138,3072,144,3074,150,3081,155,3091,159,3104,162,3118,163,3132,162,3145,159,3155,155,3162,150" shape="poly" title=" "/>
+<area alt="" coords="2667,41,2754,50,2853,64,2958,84,3060,111,3082,122,3076,121,3059,116,2957,89,2853,69,2753,56,2667,47" shape="poly" title=" "/>
+<area alt="" coords="3262,144,3260,138,3255,133,3246,129,3236,126,3225,125,3213,126,3203,129,3195,133,3190,138,3188,144,3190,150,3195,155,3203,159,3213,162,3225,163,3236,162,3246,159,3255,155,3260,150" shape="poly" title=" "/>
+<area alt="" coords="2672,34,2781,39,2909,52,3045,75,3112,91,3178,111,3194,120,3188,119,3176,116,3111,96,3044,80,2908,57,2781,45,2672,40" shape="poly" title=" "/>
+<area alt="" coords="3382,144,3380,138,3373,133,3362,129,3349,126,3334,125,3319,126,3306,129,3295,133,3288,138,3286,144,3288,150,3295,155,3306,159,3319,162,3334,163,3349,162,3362,159,3373,155,3380,150" shape="poly" title=" "/>
+<area alt="" coords="2671,35,2798,40,2950,52,3113,75,3195,91,3275,111,3297,121,3292,121,3273,116,3194,96,3113,80,2949,57,2797,45,2672,40" shape="poly" title=" "/>
+<area alt="" coords="3530,144,3527,138,3519,133,3505,129,3488,126,3469,125,3450,126,3432,129,3419,133,3410,138,3407,144,3410,150,3419,155,3432,159,3450,162,3469,163,3488,162,3505,159,3519,155,3527,150" shape="poly" title=" "/>
+<area alt="" coords="2672,35,2818,40,3000,52,3198,75,3298,91,3395,111,3424,122,3419,122,3393,116,3297,96,3197,80,2999,57,2818,45,2672,40" shape="poly" title=" "/>
+<area alt="" coords="920,327,916,321,904,315,887,311,864,309,839,308,815,309,792,311,775,315,763,321,759,327,763,332,775,338,792,342,815,345,839,345,864,345,887,342,904,338,916,332" href="dipla__contract_8h.html" shape="poly" title="Fixed model geometry and C/C++ local transport units, not runtime settings."/>
+<area alt="" coords="1409,250,1195,275,932,310,914,313,913,308,931,305,1195,270,1414,249" shape="poly" title=" "/>
+<area alt="" coords="1992,412,1991,406,1986,401,1978,397,1968,394,1957,393,1946,394,1936,397,1928,401,1923,406,1921,412,1923,418,1928,423,1936,428,1946,430,1957,431,1968,430,1978,428,1986,423,1991,418" shape="poly" title=" "/>
+<area alt="" coords="1534,255,1589,277,1647,305,1673,325,1698,343,1752,365,1809,382,1910,405,1905,404,1807,387,1750,370,1695,348,1669,329,1645,310,1587,282,1533,260" shape="poly" title=" "/>
+<area alt="" coords="1298,327,1296,321,1290,315,1280,311,1269,309,1255,308,1242,309,1230,311,1221,315,1215,321,1213,327,1215,332,1221,338,1230,342,1242,345,1255,345,1269,345,1280,342,1290,338,1296,332" shape="poly" title=" "/>
+<area alt="" coords="1448,257,1302,311,1301,306,1443,258" shape="poly" title=" "/>
+<area alt="" coords="1818,327,1815,321,1808,315,1796,311,1780,309,1763,308,1747,309,1731,311,1719,315,1711,321,1709,327,1711,332,1719,338,1731,342,1747,345,1763,345,1780,345,1796,342,1808,338,1815,332" shape="poly" title=" "/>
+<area alt="" coords="1538,254,1712,309,1707,309,1537,260" shape="poly" title=" "/>
+<area alt="" coords="1418,327,1416,321,1409,315,1398,311,1385,309,1370,308,1355,309,1342,311,1331,315,1324,321,1322,327,1324,332,1331,338,1342,342,1355,345,1370,345,1385,345,1398,342,1409,338,1416,332" shape="poly" title=" "/>
+<area alt="" coords="1467,259,1406,303,1404,298,1462,260" shape="poly" title=" "/>
+<area alt="" coords="1536,327,1533,321,1527,315,1516,311,1503,309,1489,308,1474,309,1461,311,1451,315,1444,321,1442,327,1444,332,1451,338,1461,342,1474,345,1489,345,1503,345,1516,342,1527,338,1533,332" shape="poly" title=" "/>
+<area alt="" coords="1491,258,1491,294,1487,290,1487,262" shape="poly" title=" "/>
+<area alt="" coords="1634,327,1633,321,1627,315,1619,311,1608,309,1597,308,1585,309,1575,311,1566,315,1561,321,1559,327,1561,332,1566,338,1575,342,1585,345,1597,345,1608,345,1619,342,1627,338,1633,332" shape="poly" title=" "/>
+<area alt="" coords="1512,257,1568,302,1563,300,1510,262" shape="poly" title=" "/>
+<area alt="" coords="1402,246,1320,257,1241,274,1212,287,1194,303,1190,311,1190,321,1202,343,1704,405,1699,405,1199,348,1185,322,1185,310,1189,300,1209,283,1239,269,1319,252,1408,245" shape="poly" title=" "/>
+<area alt="" coords="534,412,532,406,526,401,515,397,503,394,489,393,475,394,462,397,452,401,445,406,443,412,445,418,452,423,462,428,475,430,489,431,503,430,515,428,526,423,532,418" shape="poly" title=" "/>
+<area alt="" coords="783,340,548,396,539,398,538,393,547,391,778,340" shape="poly" title=" "/>
+<area alt="" coords="2185,154,2092,167,1990,181,1900,200,1864,212,1838,224,1820,239,1804,257,1779,296,1776,292,1799,254,1816,235,1835,220,1862,207,1898,195,1989,176,2091,161,2190,153" shape="poly" title=" "/>
+<area alt="" coords="2243,161,2167,187,2076,220,1977,261,1882,310,1838,343,1786,388,1783,383,1835,339,1879,305,1975,256,2074,215,2165,182,2238,162" shape="poly" title=" "/>
+<area alt="" coords="2353,241,2348,235,2334,230,2312,226,2285,223,2255,222,2225,223,2198,226,2177,230,2163,235,2158,241,2163,247,2177,252,2198,256,2225,259,2255,260,2285,259,2312,256,2334,252,2348,247" href="compat_8hpp.html" shape="poly" title="Eigen-style Aigen values and build-selected planner aliases."/>
+<area alt="" coords="2292,161,2271,210,2268,206,2288,164" shape="poly" title=" "/>
+<area alt="" coords="2418,148,2514,162,2620,190,2673,211,2724,237,2770,268,2812,306,2824,322,2831,341,2837,379,2833,376,2826,342,2819,325,2808,309,2767,272,2721,241,2671,216,2619,195,2513,168,2418,153" shape="poly" title=" "/>
+<area alt="" coords="2468,241,2465,235,2459,230,2449,226,2436,223,2422,222,2408,223,2395,226,2385,230,2379,235,2377,241,2379,247,2385,252,2395,256,2408,259,2422,260,2436,259,2449,256,2459,252,2465,247" shape="poly" title=" "/>
+<area alt="" coords="2322,160,2392,215,2387,214,2321,165" shape="poly" title=" "/>
+<area alt="" coords="2206,257,2145,281,2085,310,2040,343,1987,388,1985,383,2037,339,2082,305,2143,276,2200,258" shape="poly" title=" "/>
+<area alt="" coords="2021,327,2017,321,2008,315,1994,311,1976,309,1957,308,1937,309,1919,311,1905,315,1896,321,1893,327,1896,332,1905,338,1919,342,1937,345,1957,345,1976,345,1994,342,2008,338,2017,332" href="aigenlib_8hpp.html" shape="poly" title="Bounded, owning numerical types and Gaussian-process operations."/>
+<area alt="" coords="2204,257,2017,311,2016,306,2199,258" shape="poly" title=" "/>
+<area alt="" coords="2303,255,2456,308,2450,308,2302,260" shape="poly" title=" "/>
+<area alt="" coords="2325,252,2440,275,2569,305,2579,310,2574,310,2568,310,2439,280,2325,257" shape="poly" title=" "/>
+<area alt="" coords="2191,327,2189,321,2182,315,2171,311,2158,309,2143,308,2129,309,2115,311,2105,315,2098,321,2096,327,2098,332,2105,338,2115,342,2129,345,2143,345,2158,345,2171,342,2182,338,2189,332" shape="poly" title=" "/>
+<area alt="" coords="2235,259,2178,303,2176,298,2230,260" shape="poly" title=" "/>
+<area alt="" coords="2328,251,2365,257,2520,279,2675,305,2688,310,2683,310,2674,310,2519,284,2364,262,2328,257" shape="poly" title=" "/>
+<area alt="" coords="2331,327,2328,321,2320,315,2307,311,2291,309,2273,308,2255,309,2239,311,2226,315,2217,321,2215,327,2217,332,2226,338,2239,342,2255,345,2273,345,2291,345,2307,342,2320,338,2328,332" shape="poly" title=" "/>
+<area alt="" coords="2261,258,2268,294,2264,291,2258,262" shape="poly" title=" "/>
+<area alt="" coords="2428,327,2427,321,2421,315,2413,311,2403,309,2391,308,2380,309,2370,311,2361,315,2356,321,2354,327,2356,332,2361,338,2370,342,2380,345,2391,345,2403,345,2413,342,2421,338,2427,332" shape="poly" title=" "/>
+<area alt="" coords="2284,257,2358,304,2353,303,2283,262" shape="poly" title=" "/>
+<area alt="" coords="1959,344,1959,380,1955,376,1955,348" shape="poly" title=" "/>
+<area alt="" coords="1923,342,1799,396,1798,391,1918,343" shape="poly" title=" "/>
+<area alt="" coords="2012,334,2084,343,2479,381,2779,407,2773,407,2478,386,2083,348,2012,339" shape="poly" title=" "/>
+<area alt="" coords="123,337,153,343,293,365,354,374,432,391,442,396,437,395,431,396,353,380,292,370,152,348,124,342" shape="poly" title=" "/>
+<area alt="" coords="420,412,417,406,411,401,400,397,386,394,371,393,356,394,343,397,332,401,325,406,323,412,325,418,332,423,343,428,356,430,371,431,386,430,400,428,411,423,417,418" shape="poly" title=" "/>
+<area alt="" coords="120,338,312,391,322,396,317,396,311,396,120,343" shape="poly" title=" "/>
+<area alt="" coords="579,344,422,397,421,392,573,344" shape="poly" title=" "/>
+<area alt="" coords="664,412,661,406,654,401,642,397,628,394,611,393,595,394,581,397,569,401,561,406,559,412,561,418,569,423,581,428,595,430,611,431,628,430,642,428,654,423,661,418" shape="poly" title=" "/>
+<area alt="" coords="624,344,619,380,615,376,620,348" shape="poly" title=" "/>
+<area alt="" coords="320,342,446,393,440,393,319,347" shape="poly" title=" "/>
+<area alt="" coords="298,343,344,385,339,384,296,348" shape="poly" title=" "/>
+<area alt="" coords="340,340,547,391,559,396,553,396,545,396,339,345" shape="poly" title=" "/>
+<area alt="" coords="299,412,297,406,289,401,277,397,263,394,246,393,230,394,215,397,203,401,195,406,193,412,195,418,203,423,215,428,230,430,246,431,263,430,277,428,289,423,297,418" shape="poly" title=" "/>
+<area alt="" coords="272,344,260,381,256,377,268,348" shape="poly" title=" "/>
+<area alt="" coords="495,241,490,235,478,230,458,226,433,223,405,222,377,223,352,226,332,230,319,235,315,241,319,247,332,252,352,256,377,259,405,260,433,259,458,256,478,252,490,247" href="inference__image_8h.html" shape="poly" title="Source-independent, bounded model preprocessing with reversible coordinate bookkeeping."/>
+<area alt="" coords="562,169,457,219,454,215,567,167" shape="poly" title=" "/>
+<area alt="" coords="715,241,710,235,696,230,674,226,647,223,617,222,587,223,559,226,538,230,524,235,519,241,524,247,538,252,559,256,587,259,617,260,647,259,674,256,696,252,710,247" href="inference__settings_8h.html" shape="poly" title="Shared application_settings.ini discovery with module-owned extra keys."/>
+<area alt="" coords="618,172,619,208,614,205,615,177" shape="poly" title=" "/>
+<area alt="" coords="381,258,318,302,315,297,376,261" shape="poly" title=" "/>
+<area alt="" coords="571,257,534,280,518,293,504,309,496,325,491,343,488,379,484,376,486,342,491,323,500,306,514,290,531,276,566,259" shape="poly" title=" "/>
+<area alt="" coords="578,258,532,282,485,310,438,347,398,386,396,381,434,343,482,306,529,278,573,259" shape="poly" title=" "/>
+<area alt="" coords="681,253,932,305,949,311,943,311,931,310,681,258" shape="poly" title=" "/>
+<area alt="" coords="965,339,932,348,824,363,739,369,655,378,548,396,538,398,538,393,547,391,654,372,739,364,823,357,931,343,960,340" shape="poly" title=" "/>
+<area alt="" coords="965,339,932,348,791,364,681,369,571,376,432,396,422,398,422,393,431,391,571,370,681,364,791,358,931,343,960,340" shape="poly" title=" "/>
+<area alt="" coords="964,339,932,348,804,371,677,396,667,399,666,393,676,391,803,366,931,343,959,340" shape="poly" title=" "/>
+<area alt="" coords="1150,412,1148,406,1142,401,1131,397,1119,394,1105,393,1091,394,1078,397,1068,401,1061,406,1059,412,1061,418,1068,423,1078,428,1091,430,1105,431,1119,430,1131,428,1142,423,1148,418" shape="poly" title=" "/>
+<area alt="" coords="1035,343,1079,385,1073,383,1033,348" shape="poly" title=" "/>
+<area alt="" coords="1261,412,1259,406,1253,401,1244,397,1231,394,1218,393,1205,394,1193,397,1183,401,1177,406,1175,412,1177,418,1183,423,1193,428,1205,430,1218,431,1231,430,1244,428,1253,423,1259,418" shape="poly" title=" "/>
+<area alt="" coords="1053,341,1176,393,1171,392,1052,346" shape="poly" title=" "/>
+<area alt="" coords="1367,412,1365,406,1359,401,1350,397,1339,394,1326,393,1314,394,1302,397,1293,401,1288,406,1286,412,1288,418,1293,423,1302,428,1314,430,1326,431,1339,430,1350,428,1359,423,1365,418" shape="poly" title=" "/>
+<area alt="" coords="1068,337,1275,391,1283,396,1278,395,1273,396,1067,343" shape="poly" title=" "/>
+<area alt="" coords="1477,412,1475,406,1469,401,1460,397,1447,394,1434,393,1421,394,1409,397,1399,401,1393,406,1391,412,1393,418,1399,423,1409,428,1421,430,1434,431,1447,430,1460,428,1469,423,1475,418" shape="poly" title=" "/>
+<area alt="" coords="1072,336,1107,343,1243,364,1303,374,1379,391,1389,396,1383,395,1377,396,1302,379,1242,370,1106,348,1071,342" shape="poly" title=" "/>
+<area alt="" coords="1591,412,1589,406,1582,401,1572,397,1560,394,1546,393,1532,394,1520,397,1510,401,1503,406,1501,412,1503,418,1510,423,1520,428,1532,430,1546,431,1560,430,1572,428,1582,423,1589,418" shape="poly" title=" "/>
+<area alt="" coords="1071,336,1106,343,1214,357,1299,363,1383,372,1491,391,1501,396,1495,395,1490,396,1383,377,1299,369,1214,362,1106,348,1070,342" shape="poly" title=" "/>
+<area alt="" coords="780,412,777,406,771,401,761,397,748,394,734,393,720,394,707,397,697,401,691,406,689,412,691,418,697,423,707,428,720,430,734,431,748,430,761,428,771,423,777,418" shape="poly" title=" "/>
+<area alt="" coords="971,341,792,396,785,398,784,393,791,391,966,342" shape="poly" title=" "/>
+<area alt="" coords="916,412,913,406,905,401,892,397,877,394,859,393,842,394,826,397,814,401,806,406,803,412,806,418,814,423,826,428,842,430,859,431,877,430,892,428,905,423,913,418" shape="poly" title=" "/>
+<area alt="" coords="988,343,902,391,901,386,982,345" shape="poly" title=" "/>
+<area alt="" coords="1035,412,1033,406,1026,401,1015,397,1002,394,987,393,973,394,959,397,949,401,942,406,940,412,942,418,949,423,959,428,973,430,987,431,1002,430,1015,428,1026,423,1033,418" shape="poly" title=" "/>
+<area alt="" coords="1011,344,1000,381,997,377,1007,348" shape="poly" title=" "/>
+</map>
+</div>
+</div>
+<p><a href="dipla__planner_8cpp_source.html">Go to the source code of this file.</a></p>
+<table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader" id="header-nested-classes"><a id="nested-classes" name="nested-classes"></a>
+Data Structures</h2></td></tr>
+<tr class="memitem:dipla_3A_3ANetwork_3A_3AState" id="r_dipla_3A_3ANetwork_3A_3AState"><td align="right" class="memItemLeft" valign="top">struct  </td><td class="memItemRight" valign="bottom"><a class="el" href="structdipla_1_1Network_1_1State.html">dipla::Network::State</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft"> </td><td class="mdescRight">Runtime-owned ONNX session and reusable input/output storage.  <a href="structdipla_1_1Network_1_1State.html#details">More...</a><br/></td></tr>
+<tr class="memitem:dipla_3A_3ANetwork_3A_3AState_3A_3AConditioningCache" id="r_dipla_3A_3ANetwork_3A_3AState_3A_3AConditioningCache"><td align="right" class="memItemLeft" valign="top">struct  </td><td class="memItemRight" valign="bottom"><a class="el" href="structdipla_1_1Network_1_1State_1_1ConditioningCache.html">dipla::Network::State::ConditioningCache</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft"> </td><td class="mdescRight">Own the paired encoder and cached denoiser plus their bound tensors.  <a href="structdipla_1_1Network_1_1State_1_1ConditioningCache.html#details">More...</a><br/></td></tr>
+<tr class="memitem:dipla_3A_3ASurvey_3A_3AState" id="r_dipla_3A_3ASurvey_3A_3AState"><td align="right" class="memItemLeft" valign="top">struct  </td><td class="memItemRight" valign="bottom"><a class="el" href="structdipla_1_1Survey_1_1State.html">dipla::Survey::State</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft"> </td><td class="mdescRight">Private storage for the synthetic field and its GP posterior.  <a href="structdipla_1_1Survey_1_1State.html#details">More...</a><br/></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader" id="header-namespaces"><a id="namespaces" name="namespaces"></a>
+Namespaces</h2></td></tr>
+<tr class="memitem:dipla" id="r_dipla"><td align="right" class="memItemLeft" valign="top">namespace  </td><td class="memItemRight" valign="bottom"><a class="el" href="namespacedipla.html">dipla</a></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader" id="header-func-members"><a id="func-members" name="func-members"></a>
+Functions</h2></td></tr>
+<tr class="memitem:a7ea36465fec98bd2fcb3ad71fe93e026" id="r_a7ea36465fec98bd2fcb3ad71fe93e026"><td align="right" class="memItemLeft" valign="top">void </td><td class="memItemRight" valign="bottom"><a class="el" href="namespacedipla.html#a7ea36465fec98bd2fcb3ad71fe93e026">dipla::initialize_runtime</a> (const std::string &amp;onnx_lib_path={})</td></tr>
+<tr class="memdesc:a7ea36465fec98bd2fcb3ad71fe93e026"><td class="mdescLeft"> </td><td class="mdescRight">Load the ONNX Runtime C API before constructing an inference session.  <br/></td></tr>
+<tr class="memitem:a92bb4754ed1582b6dab8016f49a3cfff" id="r_a92bb4754ed1582b6dab8016f49a3cfff"><td align="right" class="memItemLeft" valign="top">const char * </td><td class="memItemRight" valign="bottom"><a class="el" href="namespacedipla.html#a92bb4754ed1582b6dab8016f49a3cfff">dipla::model_kind_name</a> (<a class="el" href="namespacedipla.html#a42fc25b152f2a3b006a1e19ab04a54ff">ModelKind</a> kind) noexcept</td></tr>
+<tr class="memdesc:a92bb4754ed1582b6dab8016f49a3cfff"><td class="mdescLeft"> </td><td class="mdescRight">Return the stable diagnostic name of a neural planner family.  <br/></td></tr>
+<tr class="memitem:a412a294d2bf9224860e49f41cc970711" id="r_a412a294d2bf9224860e49f41cc970711"><td align="right" class="memItemLeft" valign="top">void </td><td class="memItemRight" valign="bottom"><a class="el" href="namespacedipla.html#a412a294d2bf9224860e49f41cc970711">dipla::apply_flight_margin</a> (<a class="el" href="namespacedipla.html#a949a30b6fd90e1de06f0b758648f3ada">Waypoints</a> &amp;route, unsigned margin_cells=<a class="el" href="structdipla_1_1ExperimentOptions.html#a33ec0dae4dde5f31590f7dc2b7a1c139">ExperimentOptions::default_margin_cells</a>)</td></tr>
+<tr class="memdesc:a412a294d2bf9224860e49f41cc970711"><td class="mdescLeft"> </td><td class="mdescRight">Apply the configured horizontal flight margin.  <br/></td></tr>
+</table>
+<a id="details" name="details"></a><h2 class="groupheader" id="header-details">Detailed Description</h2>
+<div class="textblock"><p>Turn a synthetic survey's GP belief into eight model or comparison points. </p>
+<p>Three responsibilities deliberately meet here without becoming one algorithm:</p><ul>
+<li>Survey owns the hidden field and Gaussian-process (GP) posterior. Only a sensor footprint may reveal truth; planners receive the resulting belief.</li>
+<li>Network adapts that belief to the exported ONNX denoiser and performs the complete deterministic DDIM reverse process, returning raw XYZ in metres.</li>
+<li>apply_flight_margin() prepares either planner's route for publication, without changing the sampler's numerically testable model contract.</li>
+</ul>
+<p>The flight controller, not this file, decides when a route has been flown. Keeping inference, flight preparation, and mission progress separate lets us compare the sampler with the Python reference without importing flight policy into the maths. There is one neural network here, not a second flight network.</p>
+<dl class="section user"><dt>When adapting a model</dt><dd>Grid geometry, axis order, world scaling, tensor bindings, normalizations, and the diffusion schedule form one contract. Update and test them together; a tensor with the right shape can still describe entirely the wrong world.</dd></dl>
+<dl class="section warning"><dt>Warning</dt><dd>Reused network tensors and mutable survey state require serialized ownership. Fixed tensor buffers do not make ONNX Runtime or the GP heap-free; the dense covariance alone occupies about 51.6 MiB. </dd></dl>
+<dl class="section see"><dt>See also</dt><dd><a class="el" href="dipla__planner_8hpp.html" title="Public planning, synthetic-survey, and comparison APIs for Diplacam.">dipla_planner.hpp</a> Public ownership, input, and <a class="el" href="usher_8c.html#a349e1179d2a6ecbcc88c95eb2751e226">result</a> contracts. </dd></dl>
+<p class="definition">Definition in file <a class="el" href="dipla__planner_8cpp_source.html">dipla_planner.cpp</a>.</p>
+</div></div><!-- contents -->
+</div></main><!-- doc-content -->
+<div class="page-nav-panel" id="page-nav">
+<div id="page-nav-resize-handle"></div>
+<div id="page-nav-tree">
+<div id="page-nav-contents">
+</div><!-- page-nav-contents -->
+</div><!-- page-nav-tree -->
+</div><!-- page-nav -->
+</div><!-- container -->
+<!-- start footer part -->
+<div class="navpath" id="nav-path"><div data-md-color-accent="custom" data-md-color-primary="custom" data-md-color-scheme="default" dir="ltr" id="sensoraia-api-footer"><footer class="md-footer ou-site-footer">
+<div class="md-footer-meta md-typeset">
+<div class="md-footer-meta__inner md-grid">
+<div class="md-copyright">Copyright 2026 OpenUAS<span class="ou-published-at" style="white-space: pre-wrap">          This website as last updated on <time datetime="2026-12-17T10:34:02Z">20261217-1034 UTC</time></span></div>
+<a class="ou-footer-link" href="../licensing.html">Licensing</a>
+</div>
+</div>
+</footer></div></div>
+<div data-sensoraia-runtime=""><script>__md_scope=new URL("../",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+<script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.footer", "search.highlight", "search.suggest", "content.code.copy"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+<script src="../assets/material/offline-search.js"></script>
+<script src="../assets/javascripts/bundle.d7400e89.min.js"></script></div></body>
+</html>

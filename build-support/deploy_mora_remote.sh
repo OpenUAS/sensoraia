@@ -168,6 +168,14 @@ if has_release_file bin/lwircam; then
   "$stage/bin/lwircam" --raw "$stage/mock-validation.yuyt" --size 2 1 "$stage/mock-validation.jpg"
   test -s "$stage/mock-validation.jpg"
 fi
+if ! sudo -n true 2>/dev/null; then
+  if [[ -t 0 ]]; then
+    sudo -v
+  else
+    echo 'deploy_mora_remote.sh: sudo requires a password; run from an interactive terminal or configure passwordless sudo / ~/pass.txt' >&2
+    exit 1
+  fi
+fi
 load_state=$(sudo -n systemctl show usher.service -p LoadState --value)
 if [[ "$load_state" != not-found ]]; then
   enabled_state=$(sudo -n systemctl show usher.service -p UnitFileState --value)

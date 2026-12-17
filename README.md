@@ -18,23 +18,64 @@ You do not need a solder iron, a camera, or an airfield to try Sensoraia today:
 2. **Desk-test with MORA** — plug MORA into your laptop with one FTDI cable so the simulated aircraft talks over real 3.3 V UART wires to real USHER and your physical sensor on the bench ([FTDI Desk Test](docs/desk-test.md)).
 3. **Fly onboard** — connect MORA's UART to your Paparazzi flight controller and fly the exact same software and protocol you already proved on your desk.
 
-## Start Here
+## Start Here (Fresh Clone To First Flight Or Deploy)
 
-With Paparazzi already installed at `~/paparazzi`, build the PC suite and link
-the simulation configurations in two commands:
+Install the one-time [PC packages](docs/README.md#2-install-pc-dependencies) on
+your Debian/Ubuntu machine (GCC 13, 14, 15, and 16+ all work out of the box—no
+compiler version gymnastics), then clone and step inside:
+
+```sh
+git clone https://github.com/OpenUAS/sensoraia.git ~/develop/sensoraia
+cd ~/develop/sensoraia
+```
+
+From this directory, pick whichever adventure matches the hardware on your desk:
+
+### 1. Build Everything (PC + MORA ARM64, No MORA Needed)
+
+```sh
+make all
+```
+
+Go grab a sip of coffee while your CPU cores stretch their legs. `make all`
+fetches the pinned OpenCV `4.14.0` submodule and Raspberry Pi OS Trixie SDK
+automatically (no `sudo` needed), builds every PC and ARM64 binary, and finishes
+with a cheerful `Complete Sensoraia suite: 27 executables verified.`
+
+### 2. Fly In Simulation Right Now (Propeller Stays Safely In Its Box)
+
+With Paparazzi installed at `~/paparazzi`:
 
 ```sh
 make native
 ./kickstart.sh
+cd ~/paparazzi && ./paparazzi
 ```
 
-Then open **Paparazzi Center** (`cd ~/paparazzi && ./paparazzi`), pick the
-camera aircraft you want to fly (for example **`Easystar_3_SPOTTERCAM`** or
-**`Bebop_DIPLACAM`**) with target **`nps`**, click **Build**, choose the
-matching **`Sensoraia <Camera> NPS`** session, and click **Execute** to fly from
-takeoff to landing—even with no MORA board or physical camera attached. With a
-MORA FTDI cable connected, the same sessions automatically route UART traffic to
-USHER on MORA.
+In **Paparazzi Center**, select your aircraft (for example **`Bebop_DIPLACAM`**
+or **`Easystar_3_SPOTTERCAM`**) with target **`nps`**, click **Build**, then
+open **Session**, choose **`Sensoraia Diplacam NPS`** (Cyberzoo default; or
+**`Sensoraia Diplacam Outdoor NPS`** / **`Sensoraia Spottercam NPS`**), and
+click **Execute**. No MORA board or camera required—and if you later plug in a
+MORA FTDI cable, the desk session talks to real USHER over real UART wires.
+
+### 3. Deploy To MORA In One Command (When On MORA's Wi-Fi)
+
+```sh
+make mora-deploy
+```
+
+That single command cross-builds any changed ARM64 files, checks Trixie library
+compatibility, wakes `air@theatre.local`, uploads the release, asks once for
+your MORA `sudo` password if needed, and starts `usher.service` (rolling back
+automatically if any on-board self-test objects). Handy one-liners:
+
+```sh
+make mora-deploy CAMERA=diplacam        # Full suite, start Diplacam (or lwircam, chdk, earcam, ...)
+make mora-deploy MORA_PROFILE=diplacam  # Fast ~26 MB Diplacam-only upload & service
+make mora-deploy MORA_SSH_TARGET=air@192.168.1.42  # Custom MORA IP or hostname
+make mora-package                       # Build & verify the MORA release offline (away from Wi-Fi)
+```
 
 ## Choose Your Camera
 
@@ -80,41 +121,32 @@ installation and flight plan. Sensor calibration, timing and
 field accuracy need application-specific validation. Live operation is not a
 guaranteed hard real-time deadline.
 
-## Build On Your Linux PC
+## Build Details & Everyday Make Commands
 
 Install the [PC dependencies](docs/README.md#2-install-pc-dependencies)
-first. From the Sensoraia root, build the complete suite (`make` automatically
-syncs, initializes, and verifies the pinned OpenCV `4.14.0` submodule in
-`ext/opencv` on first run):
+once. Everything builds from the Sensoraia root:
 
 ```sh
-make help
-make all
-./usher --version
+make help           # List all build, camera, package, and deploy targets
+make all            # Build & verify all 27 PC + ARM64 executables
+./usher --version   # Quick smoke check without opening hardware
 ```
 
-The root Makefile owns builds and packaging. Public builds, simulation launchers
-and deployment do not require the private developer checkout. Simulation uses
-the same application sources with simulated inputs, not identical PC/ARM64
-binaries or hardware drivers. Paparazzi examples additionally need a working
-Paparazzi aircraft with the required UART/point modules; see the
-[preparation recipe](examples/paparazzi/README.md) before launching.
-
-`make all` compiles every Sensoraia application for the PC and ARM64. It
-prepares missing SDKs and pinned source dependencies automatically, including
-the native camera library; no private libcamera checkout is required. At the
-end it lists every executable and reports `27 executables verified`.
-
-For MORA, package the ARM64 binaries built on the PC.
-Upload and activation are a separate step in the
-[deployment guide](docs/README.md#deploy-to-mora).
-
-`make` and `make all` use the available CPU cores automatically; no `-j` option is
-needed. Use `make -j4 all` to limit parallelism or `make -j1 all` for a serial
-build. After an intentional `make clean`, run `make all` again; it recreates
-the removed dependencies and builds the complete suite. The first build and
-a build after cleaning need Internet access for pinned sources and SDK packages.
-Build targets do not package or deploy a release.
+- **Zero manual SDK hunting:** `make all` initializes the pinned OpenCV `4.14.0`
+  submodule (`ext/opencv`), builds the pinned native camera library from source,
+  and downloads the signed Raspberry Pi OS Trixie ARM64 sysroot automatically;
+  no private libcamera checkout or running MORA is required.
+- **Friendly to your compiler & CPU:** Standard GCC 13, 14, 15, and 16+ work
+  out of the box (`GCC_VERSION=14` selects a specific installed major version if
+  you ever want one), and `make` uses all CPU cores automatically (`make -j4 all`
+  caps jobs; `make -j1 all` runs serially).
+- **Clean when you mean it:** `make clean-apps` wipes compiled objects while
+  keeping downloaded SDKs cached for fast offline rebuilds; `make clean` removes
+  everything so the next `make all` starts fresh from the Internet.
+- **Same code, simulated or airborne:** Simulation runs the real Sensoraia
+  application code with simulated inputs; see the
+  [simulation manual](examples/paparazzi/README.md) and
+  [deployment guide](docs/README.md#deploy-to-mora) for the full tour.
 
 ## Customize A Module Or Contribute (Fork & Pull Request)
 

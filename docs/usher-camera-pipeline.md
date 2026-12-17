@@ -108,26 +108,31 @@ flight.
 
 ### When Sudo Requires Your Password
 
-For completely hands-free `make mora-deploy` runs with zero password prompts,
-you can configure passwordless `sudo` on MORA or create `/home/air/pass.txt`
-(`chmod 600 /home/air/pass.txt`, replacing `replacewithyourpass` with your MORA
-`sudo` password) as shown in the
+When you run `make mora-deploy` from an interactive terminal and MORA requires
+a `sudo` password, `build-support/deploy_mora.sh` automatically allocates a
+remote terminal (`ssh -t`) and prompts for your password once before activating
+the uploaded release.
+
+For completely hands-free `make mora-deploy` runs (for example from scripts or
+headless tasks) with zero password prompts, you can configure passwordless
+`sudo` on MORA or create `/home/air/pass.txt` (`chmod 600 /home/air/pass.txt`,
+replacing `replacewithyourpass` with your MORA `sudo` password) as shown in the
 [desk-test automation guide](desk-test.md#optional-full-hands-free-automation-with-homeairpasstxt).
 
-If you prefer interactive `sudo` and upload succeeded before activation reported
-that `sudo` needs a password, connect with `ssh air@theatre.local`. In that same
-MORA terminal, substitute the exact staging path printed by your upload:
+If upload succeeded in a non-interactive run (or you canceled the prompt)
+before activation completed, connect with `ssh air@theatre.local` and activate
+the already-uploaded staging directory directly on MORA:
 
 ```sh
 stage=/home/air/sensoraia/.deploy.XXXXXXXX
-[[ -s "$stage/deploy_mora_remote.sh" ]] && sudo -v && \
+[[ -s "$stage/deploy_mora_remote.sh" ]] && \
    bash "$stage/deploy_mora_remote.sh" /home/air/sensoraia "$stage"
 ```
 
-Use your installation directory/account. `sudo -v` authenticates subsequent
-privileged operations in this terminal; another SSH session may not share
-it. This resumes the uploaded release's normal activation path, so no new
-build/upload is needed merely to enter a password.
+Use your installation directory/account (`deploy_mora_remote.sh` prompts via
+`sudo -v` automatically when run in an interactive terminal). This resumes the
+uploaded release's normal activation path, so no new build/upload is needed
+merely to enter a password.
 
 If activation fails, inspect the reported error and service journal before
 trying again. Keep the previous release and the deployment's backup until

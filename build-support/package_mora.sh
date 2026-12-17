@@ -235,7 +235,7 @@ if [[ "$include_diplacam" == 1 ]]; then
   done < SHA256SUMS
   popd >/dev/null
 fi
-install -m 0755 "$root/deploy_mora_remote.sh" "$temporary/deploy_mora_remote.sh"
+install -m 0755 "$root/build-support/deploy_mora_remote.sh" "$temporary/deploy_mora_remote.sh"
 pushd "$temporary" >/dev/null
 sha256sum "${files[@]}" > SHA256SUMS
 sha256sum --check --status SHA256SUMS

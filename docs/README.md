@@ -2,18 +2,30 @@
 
 ![An illustrated laptop connects to an onboard-compute board in Sensoraia yellow, black and white.](images/chapter-install.png){ .chapter-art }
 
-Welcome to Sensoraia. This guide takes you from a source checkout to a running
-camera service, first on your Linux PC and then on MORA. The Pi Zero 2 W is our
-initial reference board, not a requirement; you can stop after simulation or
-adapt the deployment to another compatible compute board.
+Welcome to Sensoraia. This guide takes you from a fresh `git clone` to a
+running camera service—first on your Linux PC while your aircraft stays safely
+indoors, and then on MORA. The Pi Zero 2 W is our reference board, not a cage;
+stop after simulation if that is all you need today, or deploy onboard when
+ready. New to MORA, USHER or the abbreviations? Keep the
+[Sensoraia glossary](glossary.md) ([installation terms](glossary.md#installation-and-operation))
+handy.
 
-The guide keeps PC preparation, local use and onboard deployment as separate
-steps, so you can take the route that matches the equipment you have today.
+### Fresh-Clone Quick Reference
 
-New to MORA, USHER or the abbreviations? Keep the
-[Sensoraia glossary](glossary.md) beside this guide. Its
-[installation terms](glossary.md#installation-and-operation) explain builds,
-packages, paths and deployment without assuming you already know the tools.
+Once the [one-time PC packages](#2-install-pc-dependencies) are installed, the
+whole daily workflow fits on a sticky note:
+
+```sh
+git clone https://github.com/OpenUAS/sensoraia.git ~/develop/sensoraia
+cd ~/develop/sensoraia
+
+make all                                # Build all 27 PC + ARM64 binaries (no MORA needed)
+make native && ./kickstart.sh           # Prepare local Paparazzi Center simulation
+make mora-package                       # Build & verify the MORA release offline
+make mora-deploy                        # Build, upload & start CAMERA from camera.conf on MORA
+make mora-deploy CAMERA=diplacam        # Full suite, start a chosen camera on MORA
+make mora-deploy MORA_PROFILE=diplacam  # Fast ~26 MB Diplacam-only upload to MORA
+```
 
 ## Before You Start
 
@@ -46,9 +58,8 @@ logic**, crossed TX/RX and a common ground.
 
 ### 1. Prepare The Source Checkout
 
-Clone the repository (`make` automatically syncs and checks out the pinned
-OpenCV `4.14.0` submodule into `ext/opencv` on first build, or pass
-`--recurse-submodules` to prefetch it during clone):
+Clone the repository (`make` automatically fetches and checks the pinned
+OpenCV `4.14.0` submodule in `ext/opencv` on first build):
 
 ```sh
 git clone https://github.com/OpenUAS/sensoraia.git ~/develop/sensoraia
@@ -56,9 +67,8 @@ cd ~/develop/sensoraia
 make help
 ```
 
-All product builds, self-contained Paparazzi demo airframes, flight plans, and
-simulation launchers are included directly in this repository. `make help` lists
-all supported build, camera-selection, packaging, and deployment commands.
+All product builds, Paparazzi demo airframes, flight plans, and simulation
+sessions live right here. `make help` lists every target whenever memory fails.
 
 ### 2. Install PC Dependencies
 
@@ -88,32 +98,25 @@ camera headers is required: the normal build compiles its pinned native
 camera library from source into the checkout's private build area.
 
 The first build needs Internet access to fetch checked source archives,
-build-tool Python packages and the Raspberry Pi OS Trixie SDK packages.
-Those downloads and SDK extraction do not require root access. Later builds
-reuse the prepared dependencies unless you clean them.
+build-tool Python packages and signed Raspberry Pi OS Trixie SDK packages (no
+`sudo` or switched-on MORA required). Later builds reuse everything offline
+unless you run `make clean` (`make clean-apps` keeps the downloaded SDKs).
 
-### 3. Build Native Applications
+### 3. Build Native And ARM64 Applications
 
-For the complete suite, run this from the checkout root:
+From the checkout root, let your PC cores do their thing:
 
 ```sh
 make all
 ```
 
-This is also the command to use after `make clean`. It prepares missing
-dependencies first, then compiles **every Sensoraia application** for both
-PC and ARM64. Parallel jobs are selected automatically; you do not need to
-remember `-j` or individual module targets.
-
-The native camera library, YAML support and OpenCV are built from pinned or
-bundled sources. OpenCV `4.14.0` lives as a pinned Git submodule at
-`ext/opencv` in the checkout and is initialized automatically on first `make`.
-Every application's JPEG codec is built directly from OpenCV's bundled IJG
-sources; no system JPEG development package or separate JPEG download is
-required. OpenCV image-codec modules are not added.
-The ARM64 sysroot is prepared from
-signed Trixie packages, including camera and ALSA development files. All of
-this happens on the PC; no running MORA or SSH connection is needed to build.
+`make all` prepares any missing dependencies, then compiles **every Sensoraia
+application** for both PC and ARM64 using all CPU cores automatically—no `-j`
+flags or individual module targets to memorize. OpenCV `4.14.0` (`ext/opencv`),
+YAML support, the native camera library, and OpenCV's bundled IJG JPEG codec
+all build from pinned local sources; no system JPEG dev package or OpenCV
+image-codec module is needed. Everything happens on your PC with MORA powered
+off or still in the mail.
 
 **Success looks like:** a final list of every executable followed by:
 
@@ -288,54 +291,48 @@ INI becomes `/home/air/sensoraia/share/diplacam/example.ini` (defaulting to
 
 ### 2. Deploy And Activate (`make mora-deploy`)
 
-Safe operation is the end user's responsibility. From the Sensoraia root on
-your PC:
+Safe operation is the end user's responsibility. From the Sensoraia root:
 
 ```sh
-make mora-deploy \
-  MORA_SSH_TARGET=air@theatre.local \
-  MORA_INSTALL_DIR=/home/air/sensoraia
+make mora-deploy
 ```
 
 (`MORA_SSH_TARGET` defaults to `air@theatre.local` and `MORA_INSTALL_DIR`
-defaults to `/home/air/sensoraia`, so `make mora-deploy` alone uses those
-defaults. If you overrode `CAMERA=<name>` or `MORA_PROFILE=<name>`, pass it on
-`make mora-deploy`.)
+defaults to `/home/air/sensoraia`; override either—or `CAMERA=<name>` /
+`MORA_PROFILE=<name>`—right on the `make mora-deploy` line.)
 
-What `make mora-deploy` does step by step:
+What `make mora-deploy` does behind the curtain:
 
-1. **Cross-builds and packages on the PC (`mora-package`):** Compiles any
-   changed ARM64 binaries against the Raspberry Pi OS Trixie SDK, strips debug
-   symbols, bundles matching models/descriptors, and writes `SHA256SUMS`. (Run
-   `make mora-package` alone when you want to build and verify the release
-   offline without contacting MORA.)
-2. **Wakes mDNS and stages atomically over SSH:** Wakes sleeping `*.local`
-   Wi-Fi radios if needed and uploads the verified package via `rsync` into an
-   isolated staging directory (`/home/air/sensoraia/.deploy.XXXXXXXX`) without
+1. **Cross-builds and packages (`mora-package`):** Compiles changed ARM64
+   binaries against the Trixie SDK, strips debug symbols, bundles matching
+   models/descriptors, and writes `SHA256SUMS` (`make mora-package` runs this
+   step offline without contacting MORA).
+2. **Wakes mDNS and stages over SSH:** Wakes sleeping `*.local` Wi-Fi if needed
+   and uploads via `rsync` into `/home/air/sensoraia/.deploy.XXXXXXXX` without
    touching the running installation.
-3. **Runs on-board preflight checks before stopping USHER:** Verifies
-   `SHA256SUMS` on MORA, checks shared-library links (`ldd`), validates ONNX
-   models/descriptors, and runs each packaged worker's `--version` /
-   `--self-test` while the current `usher.service` is still untouched.
-4. **Backs up, activates, or rolls back automatically:** Saves the previous
-   installation and `/etc/systemd/system/usher.service` into `$stage/backup`,
-   stops `usher.service`, installs the new files and udev/systemd units,
-   reloads `systemd`, and starts `usher.service`. If any activation check
-   fails, `deploy_mora_remote.sh` automatically restores `$stage/backup`.
+3. **Runs on-board preflight before stopping USHER:** Verifies `SHA256SUMS`,
+   shared-library links (`ldd`), ONNX models/descriptors, and worker
+   `--version` / `--self-test` checks while `usher.service` stays untouched.
+4. **Activates or rolls back automatically:** Backs up the previous release and
+   `usher.service` into `$stage/backup`, switches to the new files, reloads
+   `systemd`, and starts `usher.service`—restoring `$stage/backup` automatically
+   if anything objects.
 
 ### 3. Hands-Free Or Interactive `sudo` On MORA
 
 Installing `/etc/systemd/system/usher.service` and restarting `usher.service`
 uses `sudo` on MORA:
 
-- **Hands-free (no password prompt):** Configure passwordless `sudo` for `air`
-  on MORA, or store your MORA `sudo` password in `/home/air/pass.txt` with
-  `chmod 600 /home/air/pass.txt` as shown in the
+- **Interactive terminal (default):** When `make mora-deploy` runs in a
+  terminal and MORA requires a `sudo` password, deployment automatically opens
+  an interactive SSH prompt (`ssh -t`) once before activating the release.
+- **Hands-free (no prompt):** Configure passwordless `sudo` for `air`, or save
+  the password in `/home/air/pass.txt` (`chmod 600`) as shown in the
   [desk-test automation guide](desk-test.md#optional-full-hands-free-automation-with-homeairpasstxt).
-- **Interactive recovery:** If upload succeeded and reported `sudo: a password
-  is required`, no rebuild or re-upload is needed—run the one-line activation
-  command in [Deployment recovery](usher-camera-pipeline.md#when-sudo-requires-your-password)
-  using the `.deploy.XXXXXXXX` staging path printed in your terminal.
+- **Manual or offline activation:** If a prompt was canceled after upload, run
+  the one-line recovery in
+  [Deployment recovery](usher-camera-pipeline.md#when-sudo-requires-your-password)
+  without rebuilding or re-uploading.
 
 ### 4. Confirm The Installed Release
 
@@ -385,7 +382,7 @@ Ctrl+C stops log following without stopping `usher.service`.
 | Only some applications exist | Check the first error and Make's exit status; rerun `make all` and require the final complete-suite report |
 | Existing SDK or source directory is rejected | Keep the reported path and error; do not disable checks or copy headers over it. Use an intentional `make clean` followed by `make all` to recreate generated state |
 | SSH cannot find MORA | Confirm its actual hostname/IP, Wi-Fi and SSH configuration |
-| `sudo: a password is required` | Use the same upload's staging path and the interactive activation procedure |
+| `sudo: a password is required` | Run `make mora-deploy` from a terminal for an inline prompt, configure `~/pass.txt`, or use the staged activation command |
 | UART is missing or busy | Check `/dev/serial0`, serial-console configuration and whether another USHER owns it |
 | Service runs but no photograph appears | Check the sensor flag, camera connection, output directory and first relevant journal error |
 | Second local instance refused | Stop the existing local USHER; do not delete its endpoint while it is running |

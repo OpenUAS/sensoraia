@@ -275,7 +275,7 @@ mora-release:
 	$(MAKE) mora-package VERSION_BUMP=1
 
 mora-deploy: mora-package
-	MORA_PACKAGE_DIR='$(MORA_PACKAGE_DIR)' bash deploy_mora.sh '$(MORA_SSH_TARGET)' '$(MORA_INSTALL_DIR)'
+	MORA_PACKAGE_DIR='$(MORA_PACKAGE_DIR)' bash build-support/deploy_mora.sh '$(MORA_SSH_TARGET)' '$(MORA_INSTALL_DIR)'
 
 help::
 	@printf '%s\n' \

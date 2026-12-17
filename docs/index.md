@@ -73,8 +73,9 @@ Use the cores on your PC to build in parallel, including cross-compiling
 the ARM64 applications for MORA. You do not need to wait for the small
 companion board to compile its own software or install a development
 toolchain there: build on the fast machine, deploy the ready-to-run binaries,
-and keep MORA focused on sensing and processing. The build instructions use
-`make -j"$(nproc)"` to use your PC's available CPU cores.
+and keep MORA focused on sensing and processing. Plain `make all` uses all
+your PC's available CPU cores automatically (like `make -j"$(nproc)"`)—no extra
+flags to remember.
 
 ## A Live Conversation With The Aircraft
 

@@ -124,8 +124,9 @@ ssh air@theatre.local 'umask 077 && printf "%s\n" "replacewithyourpass" > ~/pass
 
 Edit `~/pass.txt` on MORA so it contains your real `sudo` password (the literal
 placeholder `replacewithyourpass` is safely ignored until you change it).
-`deploy_mora.sh` automatically detects `~/pass.txt` on MORA and authenticates
-`sudo` without prompting. You can also
+`build-support/deploy_mora.sh` automatically detects `~/pass.txt` on MORA and
+authenticates `sudo` without prompting (otherwise `make mora-deploy` prompts
+interactively over `ssh -t`). You can also
 start and restore foreground bench runs directly from your PC in one line:
 
 ```sh

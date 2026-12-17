@@ -15,11 +15,11 @@
 
 set -euo pipefail
 
-SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 
-MORA_SSH_TARGET=${1:-air@theatre.local}
+MORA_SSH_TARGET=${1:-${MORA_SSH_TARGET:-air@theatre.local}}
 MORA_INSTALL_DIR=${2:-${MORA_INSTALL_DIR:-/home/air/sensoraia}}
-MORA_PACKAGE_DIR=$(realpath -m -- "${MORA_PACKAGE_DIR:-$SCRIPT_DIR/.build/mora-package}")
+MORA_PACKAGE_DIR=$(realpath -m -- "${MORA_PACKAGE_DIR:-$ROOT_DIR/.build/mora-package}")
 
 if [[ ! "$MORA_INSTALL_DIR" =~ ^/[[:alnum:]_./+-]+$ || "$MORA_INSTALL_DIR" == *..* ]]; then
   echo 'deploy_mora.sh: set MORA_INSTALL_DIR to a safe absolute target path' >&2
@@ -158,6 +158,24 @@ mora_ssh() {
   fi
 }
 
+has_interactive_tty() {
+  ( : </dev/tty >/dev/tty ) 2>/dev/null || [[ -t 0 && ( -t 1 || -t 2 ) ]]
+}
+
+mora_ssh_tty() {
+  local -a cmd=(ssh)
+  if (( ${#ssh_opts[@]} > 0 )); then
+    cmd+=("${ssh_opts[@]}" -t -- "$MORA_SSH_TARGET" "$@")
+  else
+    cmd+=(-t "$MORA_SSH_TARGET" "$@")
+  fi
+  if ( : </dev/tty >/dev/tty ) 2>/dev/null; then
+    "${cmd[@]}" </dev/tty >/dev/tty 2>&1
+  else
+    "${cmd[@]}"
+  fi
+}
+
 stage=$(mora_ssh \
   "mkdir -p '$MORA_INSTALL_DIR' && mktemp -d '$MORA_INSTALL_DIR/.deploy.XXXXXXXX'")
 stage_name=${stage##*/}
@@ -174,13 +192,27 @@ rsync "${rsync_opts[@]}" --archive --human-readable --info=progress2 \
   "$MORA_PACKAGE_DIR/" "$MORA_SSH_TARGET:$stage/"
 
 echo "MORA USHER: validating and activating staged release"
-if ! mora_ssh "if [[ -f \$HOME/pass.txt && \$(tr -d '\r\n' < \$HOME/pass.txt) != replacewithyourpass ]]; then sudo -S -p '' -v < \$HOME/pass.txt 2>/dev/null || true; fi; bash '$stage/deploy_mora_remote.sh' '$MORA_INSTALL_DIR' '$stage'"; then
+remote_pass_auth="if [[ -f \$HOME/pass.txt && \$(tr -d '\r\n' < \$HOME/pass.txt) != replacewithyourpass ]]; then sudo -S -p '' -v < \$HOME/pass.txt 2>/dev/null || true; fi"
+activate_status=0
+if mora_ssh "$remote_pass_auth; sudo -n true" >/dev/null 2>&1; then
+  mora_ssh "$remote_pass_auth; bash '$stage/deploy_mora_remote.sh' '$MORA_INSTALL_DIR' '$stage'" || activate_status=$?
+elif has_interactive_tty; then
+  echo "MORA USHER: sudo password required on $MORA_SSH_TARGET; prompting interactively"
+  mora_ssh_tty "sudo -v && bash '$stage/deploy_mora_remote.sh' '$MORA_INSTALL_DIR' '$stage'" || activate_status=$?
+else
+  echo "deploy_mora.sh: sudo on $MORA_SSH_TARGET requires a password and no interactive terminal is available." >&2
+  echo "deploy_mora.sh: run 'make mora-deploy' from an interactive terminal, configure passwordless sudo or ~/pass.txt on MORA, or activate the uploaded stage:" >&2
+  echo "  ssh -t $MORA_SSH_TARGET \"sudo -v && bash '$stage/deploy_mora_remote.sh' '$MORA_INSTALL_DIR' '$stage'\"" >&2
+  exit 1
+fi
+
+if (( activate_status != 0 )); then
   echo "deploy_mora.sh: activation failed; inspect rollback output and $stage/backup" >&2
   mora_ssh \
-    "if [[ -f \$HOME/pass.txt && \$(tr -d '\r\n' < \$HOME/pass.txt) != replacewithyourpass ]]; then sudo -S -p '' -v < \$HOME/pass.txt 2>/dev/null || true; fi; \
-     sudo -n systemctl --no-pager --full status usher.service || true; \
-     sudo -n journalctl --no-pager -u usher.service -n 50 || true"
-  exit 1
+    "$remote_pass_auth; \
+     { sudo -n systemctl --no-pager --full status usher.service 2>/dev/null || systemctl --no-pager --full status usher.service; } || true; \
+     { sudo -n journalctl --no-pager -u usher.service -n 50 2>/dev/null || journalctl --no-pager -u usher.service -n 50; } || true"
+  exit "$activate_status"
 fi
 
 echo "MORA USHER: deployment complete"
